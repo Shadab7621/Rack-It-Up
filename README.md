@@ -62,30 +62,30 @@ Stretch (only if time): code-aware spend guard (unthrottled paid-AI calls), CLI 
 
 ## 3. Architecture
 
-Pipeline: PR -> CI plan JSON -> resource graph -> analyzers -> **deterministic verdict** -> Claude explain + patch -> **verifier** (re-runs analyzers on the patch) -> store + dashboard, and the verdict returns to the PR as a comment and a blocking check.
+Pipeline: PR -> CI plan JSON -> resource graph -> analyzers -> **deterministic verdict** -> Gemini explain + patch -> **self-healing verifier** (re-runs analyzers on the patch) -> store + dashboard, and the verdict returns to the PR as a comment and a blocking check.
+
+![Preflight System Architecture](docs/architecture.svg)
+
+<details>
+<summary>Mermaid source (vertical view)</summary>
 
 ```mermaid
-flowchart LR
+flowchart TD
   PR["Pull request<br/>main.tf change"] -->|PUSH| ACT["GitHub Action<br/>plan.json, no creds"]
-  ACT -->|JSON| GR["Parser + graph<br/>networkx, 15 types"]
-  GR -->|GRAPH| AN["Analyzers<br/>paths, cost, leaks"]
+  ACT -->|JSON| GR["Parser + graph<br/>networkx, min-cut"]
+  GR -->|GRAPH| AN["Analyzers<br/>paths, cost, secrets, AST"]
   AN -->|FINDINGS| VD{{"Verdict engine<br/>deterministic gate"}}
-  VD -->|IF RISKY| CL["Claude<br/>explains and drafts fix"]
-  CL -->|PATCH| VF{{"Verifier<br/>re-run on the patch"}}
+  VD -->|IF RISKY| GM["Gemini 2.5 Flash<br/>explains and drafts fix"]
+  GM -->|PATCH| VF{{"Verifier loop<br/>re-run until 0 risks"}}
   VF -.->|RE-CHECK| AN
-  VF -->|SAVE| API[("API + Postgres<br/>findings, history")]
-  API -->|SERVE| UI["React Flow UI<br/>attack-path graph"]
+  VF -->|SAVE| API[("FastAPI + Postgres<br/>Render, history")]
+  API -->|SERVE| UI["React Flow UI<br/>attack-path + fix diff"]
   VD -.->|COMMENT + BLOCK| PR
-
-  classDef focal fill:#fbe9e4,stroke:#bf4520,color:#2d3142;
-  classDef ext fill:#e8ebf0,stroke:#5a6580,color:#2d3142;
-  classDef llm fill:#f3f3f3,stroke:#999,color:#2d3142;
-  class VD,VF focal;
-  class PR,ACT ext;
-  class CL llm;
 ```
 
-The editorial version of this diagram (made with the diagram-design skill) was generated as a self-contained HTML file; the Mermaid block above is the in-README copy of the same nodes and arrows. **Focal ideas:** the deterministic *Verdict engine* and the *Verifier*.
+</details>
+
+The editorial diagram above (`docs/architecture.svg` / `docs/architecture.html`) was generated with the `diagram-design` skill. **Focal ideas:** the deterministic *Verdict engine* and the *Verifier loop*.
 
 ### Data flow in words
 1. A developer opens a PR that changes `*.tf`.
