@@ -1,0 +1,148 @@
+import { MarkerType, type Edge, type Node } from "@xyflow/react";
+import type { Finding, GraphData, GraphEdgeData, GraphNodeData, RiskLevel } from "../types";
+
+export interface InfraNodeData extends Record<string, unknown> {
+  label: string;
+  address: string;
+  resourceType: string;
+  risk: RiskLevel;
+  verifiedSafe: boolean;
+  inAttackPath: boolean;
+  selected: boolean;
+}
+
+function getColumnForNode(node: GraphNodeData): number {
+  if (node.id === "internet" || node.type === "internet") return 0;
+  if (node.type === "aws_security_group" || node.type === "aws_lb") return 1;
+  if (
+    node.type === "aws_instance" ||
+    node.type === "aws_nat_gateway" ||
+    node.type === "aws_eip" ||
+    node.type === "aws_ebs_volume"
+  ) {
+    return 2;
+  }
+  if (node.type.startsWith("aws_iam_")) return 3;
+  if (node.type === "aws_db_instance" || node.type === "aws_s3_bucket") return 4;
+  return 2;
+}
+
+function computeAttackEdgeSet(findings: Finding[]): Set<string> {
+  const edgeKeys = new Set<string>();
+  for (const f of findings) {
+    if (f.path.length >= 2) {
+      for (let i = 0; i < f.path.length - 1; i++) {
+        edgeKeys.add(`${f.path[i]}->${f.path[i + 1]}`);
+      }
+    }
+  }
+  return edgeKeys;
+}
+
+function computeAttackNodeSet(findings: Finding[]): Set<string> {
+  const nodes = new Set<string>();
+  for (const f of findings) {
+    for (const step of f.path) nodes.add(step);
+  }
+  return nodes;
+}
+
+export function buildFlowElements(
+  graph: GraphData,
+  findings: Finding[],
+  options: {
+    verifiedMode: boolean;
+    selectedNodeId: string | null;
+  }
+): { nodes: Node<InfraNodeData>[]; edges: Edge[] } {
+  const { verifiedMode, selectedNodeId } = options;
+  const attackEdgeKeys = computeAttackEdgeSet(findings);
+  const attackNodeSet = computeAttackNodeSet(findings);
+  const chokeSet = new Set(graph.choke_points);
+  const allClean = verifiedMode && findings.length === 0;
+
+  // Group nodes by topological column for deterministic non-overlapping layout
+  const columns = new Map<number, GraphNodeData[]>();
+  for (const node of graph.nodes) {
+    const col = getColumnForNode(node);
+    const list = columns.get(col) || [];
+    list.push(node);
+    columns.set(col, list);
+  }
+
+  const colSpacingX = 270;
+  const rowSpacingY = 128;
+
+  const flowNodes: Node<InfraNodeData>[] = [];
+  const sortedCols = Array.from(columns.keys()).sort((a, b) => a - b);
+
+  for (const col of sortedCols) {
+    const colNodes = columns.get(col) || [];
+    const totalHeight = (colNodes.length - 1) * rowSpacingY;
+    const startY = -totalHeight / 2;
+
+    colNodes.forEach((node, idx) => {
+      const effectiveRisk: RiskLevel = allClean ? "none" : node.risk;
+      flowNodes.push({
+        id: node.id,
+        type: "infraNode",
+        position: { x: col * colSpacingX, y: startY + idx * rowSpacingY },
+        data: {
+          label: node.label,
+          address: node.id,
+          resourceType: node.type,
+          risk: effectiveRisk,
+          verifiedSafe: allClean,
+          inAttackPath: !allClean && attackNodeSet.has(node.id),
+          selected: selectedNodeId === node.id,
+        },
+      });
+    });
+  }
+
+  const flowEdges: Edge[] = graph.edges.map((edge: GraphEdgeData, index: number) => {
+    const key = `${edge.from}->${edge.to}`;
+    const isAttackEdge = !allClean && attackEdgeKeys.has(key);
+    const isChoke = !allClean && chokeSet.has(`${edge.from} -> ${edge.to}`);
+
+    const stroke = allClean
+      ? "#10b981"
+      : isAttackEdge
+        ? "#ef4444"
+        : isChoke
+          ? "#f59e0b"
+          : "#475569";
+
+    return {
+      id: `e-${index}-${edge.from}-${edge.to}`,
+      source: edge.from,
+      target: edge.to,
+      label: isChoke ? `${edge.label || edge.kind} (choke)` : edge.label || edge.kind,
+      animated: isAttackEdge || allClean,
+      style: {
+        stroke,
+        strokeWidth: isAttackEdge ? 2.8 : allClean ? 2 : 1.75,
+      },
+      labelStyle: {
+        fill: isAttackEdge ? "#fca5a5" : allClean ? "#6ee7b7" : "#94a3b8",
+        fontSize: 11,
+        fontFamily: "JetBrains Mono, monospace",
+        fontWeight: 500,
+      },
+      labelBgStyle: {
+        fill: "#0f172a",
+        fillOpacity: 0.9,
+      },
+      labelBgPadding: [6, 3],
+      labelBgBorderRadius: 4,
+      markerEnd: {
+        type: MarkerType.ArrowClosed,
+        color: stroke,
+        width: 18,
+        height: 18,
+      },
+    };
+  });
+
+  return { nodes: flowNodes, edges: flowEdges };
+}
