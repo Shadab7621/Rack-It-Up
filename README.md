@@ -15,7 +15,7 @@ Built for **Rack It Up 2026** (48-hour online hackathon on Unstop, by Karma Ente
 5. **Keep the codebase small and understandable.** The two humans must be able to explain every module to a judge. Prefer small functions, one test per analyzer, and ask for an explanation of any module you generate.
 6. **Deploy early.** A public URL must exist by about hour 6. 30% of the score is a working deployed demo.
 7. **UI work:** per the user's global CLAUDE.md, load a fitting design skill first (`taste-skill`, `frontend-ui-engineering`, `dataviz` for charts), read `~/.claude/DESIGN.md` (there is no project DESIGN.md yet), and verify UI in a real browser with the `playwright-cli` skill. Ask before adding Lenis, GSAP or React Bits.
-8. **Gemini API:** use **Google Gemini** (`gemini-4-hydrogen` via the official `google-genai` SDK) with `GEMINI_API_KEY` set in `.env` / Render environment variables. **Never commit API keys to git.**
+8. **Gemini API:** use **Google Gemini** (`gemini-2.5-flash` via the official `google-genai` SDK) with `GEMINI_API_KEY` set in `.env` / Render environment variables. **Never commit API keys to git.**
 9. **OxCode bonus track (REQUIRED):** We ARE competing for **"Best Build with OxCode"**. Both teammates must install OxCode (`npm install -g oxcode-ai`), authenticate (`oxcode login`), and make **all git commits using the OxCode agent** (keep default attribution enabled—do not use `--no-attribution`).
 10. When a task is finished, update the **Progress log** (section 14) so the next session does not start blank.
 11. **Strict Git & PR workflow:** NEVER commit or push directly to `main`. Always work on a dedicated feature branch (e.g. `feat/engine-...` for Person A, `feat/api-ui-...` for Person B), push the branch, and open a Pull Request on GitHub. Before pulling or merging a teammate's changes into local `main`, run `git fetch origin`, have the AI inspect the diff (`git diff main..origin/<branch>`) and run tests/build checks, and only pull/merge once verified.
@@ -109,7 +109,7 @@ The editorial version of this diagram (made with the diagram-design skill) was g
 | DB | **Postgres** (Supabase or Render) | Runs, findings, history. SQLite is acceptable for the first hours only |
 | Frontend | **React + Vite + TypeScript**, **React Flow** (`@xyflow/react`) | Graph view + dashboard, mobile-friendly |
 | CI | **GitHub Action** (workflow YAML) | Runs plan, calls API, posts PR comment, sets check status |
-| AI | **Google Gemini (`gemini-4-hydrogen`)** via `google-genai` | Structured JSON output (`GEMINI_API_KEY` in `.env`); cache results for demo PRs |
+| AI | **Google Gemini (`gemini-2.5-flash`)** via `google-genai` | Structured JSON output (`GEMINI_API_KEY` in `.env`); cache results for demo PRs |
 | Hosting | Render or Vercel (any host allowed) | Decide at hour 0; deploy by hour ~6 |
 
 Not in scope: live AWS polling, LocalStack, multi-cloud adapters (post-hack / semi-final).
@@ -215,7 +215,7 @@ The frontend builds against fixtures of this shape while the backend is still be
 
 ### 7.7 Gemini layer (`explain.py`)
 - Input: the deterministic findings (JSON). Output (structured): plain-language explanation + `.tf` patch.
-- Uses `google-genai` (`gemini-4-hydrogen`) with `GEMINI_API_KEY` from `.env` / environment, plus a deterministic fallback if no key is set.
+- Uses `google-genai` (`gemini-2.5-flash`) with `GEMINI_API_KEY` from `.env` / environment, plus a deterministic fallback if no key is set.
 - Cache responses keyed by the finding set so demo PRs are instant and stable.
 - Prompt rule: "Only fix the listed findings. Do not change anything else."
 

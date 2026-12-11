@@ -1,0 +1,4 @@
+{
+  "explanation": "To address the findings, we downgraded the EC2 instance type from m5.xlarge to t3.medium, updated the EBS volume type from gp2 to gp3 for cost savings, set a log retention period of 30 days on the CloudWatch log group, removed the unattached Elastic IP, and documented the NAT Gateway usage.",
+  "patch_tf": "resource \"aws_eip\" \"nat\" {\n  domain = \"vpc\"\n}\n\nresource \"aws_nat_gateway\" \"main\" {\n  allocation_id = aws_eip.nat.id\n  subnet_id     = \"subnet-12345\"\n}\n\nresource \"aws_instance\" \"worker\" {\n  ami           = \"ami-0123456789abcdef0\"\n  instance_type = \"t3.medium\"\n}\n\nresource \"aws_ebs_volume\" \"data\" {\n  availability_zone = \"ap-south-1a\"\n  size              = 200\n  type              = \"gp3\"\n}\n\nresource \"aws_cloudwatch_log_group\" \"app\" {\n  name              = \"/aws/app/prod\"\n  retention_in_days = 30\n}"
+}

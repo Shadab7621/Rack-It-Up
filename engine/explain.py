@@ -5,11 +5,13 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+from pathlib import Path
 from typing import Iterable
 
 from engine.schema import AIExplanation, Finding
 
-DEFAULT_MODEL = "gemini-4-hydrogen"
+DEFAULT_MODEL = "gemini-2.5-flash"
+CACHE_DIR = Path(__file__).parent / "cache"
 _CACHE: dict[str, AIExplanation] = {}
 
 
@@ -51,6 +53,12 @@ def explain_findings(
     if key in _CACHE:
         return _CACHE[key]
 
+    cache_file = CACHE_DIR / f"{key}.json"
+    if cache_file.exists():
+        cached = AIExplanation.model_validate_json(cache_file.read_text(encoding="utf-8"))
+        _CACHE[key] = cached
+        return cached
+
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if not api_key:
         return _fallback_explanation(findings)
@@ -68,18 +76,19 @@ def explain_findings(
     try:
         from google import genai
 
-        client = genai.Client(api_key=api_key)
-        interaction = client.interactions.create(
+        client = genai.Client(api_key=api_key, http_options={"timeout": 20000})
+        response = client.models.generate_content(
             model=model,
-            input=prompt,
-            response_format={
-                "type": "text",
-                "mime_type": "application/json",
-                "schema": AIExplanation.model_json_schema(),
+            contents=prompt,
+            config={
+                "response_mime_type": "application/json",
+                "response_schema": AIExplanation,
             },
         )
-        result = AIExplanation.model_validate_json(interaction.output_text)
+        result = AIExplanation.model_validate_json(response.text)
         _CACHE[key] = result
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        cache_file.write_text(result.model_dump_json(indent=2), encoding="utf-8")
         return result
     except Exception:
         return _fallback_explanation(findings)

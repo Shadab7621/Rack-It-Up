@@ -13,8 +13,9 @@ def test_explain_empty_findings_returns_safe_message():
     assert res.patch_tf == ""
 
 
-def test_explain_without_api_key_falls_back_cleanly(monkeypatch):
+def test_explain_without_api_key_falls_back_cleanly(monkeypatch, tmp_path):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr(explain, "CACHE_DIR", tmp_path)
     explain._CACHE.clear()
     findings = [
         Finding(
@@ -30,14 +31,15 @@ def test_explain_without_api_key_falls_back_cleanly(monkeypatch):
     assert "[F1]" in res.explanation
 
 
-def test_explain_uses_gemini_and_caches_result(monkeypatch):
+def test_explain_uses_gemini_and_caches_result(monkeypatch, tmp_path):
     monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    monkeypatch.setattr(explain, "CACHE_DIR", tmp_path)
     explain._CACHE.clear()
 
     mock_client = SimpleNamespace(
-        interactions=SimpleNamespace(
-            create=lambda **kwargs: SimpleNamespace(
-                output_text='{"explanation": "Database is public.", "patch_tf": "publicly_accessible = false"}'
+        models=SimpleNamespace(
+            generate_content=lambda **kwargs: SimpleNamespace(
+                text='{"explanation": "Database is public.", "patch_tf": "publicly_accessible = false"}'
             )
         )
     )
