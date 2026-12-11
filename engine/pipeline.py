@@ -8,8 +8,8 @@ from engine.analyzers.attack_paths import analyze_attack_paths
 from engine.analyzers.cost_traps import analyze_cost_traps
 from engine.analyzers.secrets import analyze_secrets
 from engine.graph import build_graph, to_graph_data
-from engine.parser import parse_plan
-from engine.schema import Finding, PRMetadata, PreflightResult, RiskLevel
+from engine.parser import parse_hcl, parse_plan
+from engine.schema import Finding, PRMetadata, ParsedResource, PreflightResult, RiskLevel
 from engine.scoring import PreflightConfig, SEVERITY_RANK, score_and_verdict
 
 
@@ -30,13 +30,12 @@ def _compute_node_risks(findings: list[Finding]) -> dict[str, RiskLevel]:
     return risks
 
 
-def analyze_plan(
-    plan_data: dict[str, Any],
+def analyze_resources(
+    resources: list[ParsedResource],
     pr: PRMetadata | None = None,
     config_yaml: str | None = None,
 ) -> PreflightResult:
-    """Run parser, graph builder, all deterministic analyzers, and scoring on a plan dict."""
-    resources = parse_plan(plan_data)
+    """Run graph builder, all deterministic analyzers, and scoring on parsed resources."""
     g = build_graph(resources)
 
     raw_findings: list[Finding] = []
@@ -59,3 +58,21 @@ def analyze_plan(
         cost=updated_cost,
         verdict=verdict,
     )
+
+
+def analyze_plan(
+    plan_data: dict[str, Any],
+    pr: PRMetadata | None = None,
+    config_yaml: str | None = None,
+) -> PreflightResult:
+    """Run the full deterministic pipeline on a `terraform show -json` plan dict."""
+    return analyze_resources(parse_plan(plan_data), pr=pr, config_yaml=config_yaml)
+
+
+def analyze_hcl(
+    tf_text: str,
+    pr: PRMetadata | None = None,
+    config_yaml: str | None = None,
+) -> PreflightResult:
+    """Run the full deterministic pipeline on raw Terraform HCL (.tf) text."""
+    return analyze_resources(parse_hcl(tf_text), pr=pr, config_yaml=config_yaml)

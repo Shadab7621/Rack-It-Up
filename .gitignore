@@ -21,8 +21,9 @@ web/dist/
 *.tfstate.*
 plan.bin
 
-# OS / IDE
+# OS / IDE / Agent
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+.oxcode-memory/

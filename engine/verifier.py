@@ -1,0 +1,41 @@
+"""Re-run the deterministic engine on a proposed fix to prove findings drop."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from engine.pipeline import analyze_hcl, analyze_plan
+from engine.schema import PreflightResult, VerificationResult
+
+
+def _build_verification(before: PreflightResult, after: PreflightResult) -> VerificationResult:
+    """Compare before/after PreflightResults into a VerificationResult."""
+    findings_before = len(before.findings)
+    findings_after = len(after.findings)
+    cost_delta = round(after.cost.monthly_expected - before.cost.monthly_expected, 2)
+    return VerificationResult(
+        findings_before=findings_before,
+        findings_after=findings_after,
+        cost_delta_monthly=cost_delta,
+        passed=(findings_after == 0),
+    )
+
+
+def verify_tf_patch(
+    before: PreflightResult,
+    patched_tf: str,
+    config_yaml: str | None = None,
+) -> tuple[VerificationResult, PreflightResult]:
+    """Re-analyze patched Terraform HCL text and return (verification, after_result)."""
+    after = analyze_hcl(patched_tf, pr=before.pr, config_yaml=config_yaml)
+    return _build_verification(before, after), after
+
+
+def verify_plan_patch(
+    before: PreflightResult,
+    patched_plan: dict[str, Any],
+    config_yaml: str | None = None,
+) -> tuple[VerificationResult, PreflightResult]:
+    """Re-analyze a patched `plan.json` dict and return (verification, after_result)."""
+    after = analyze_plan(patched_plan, pr=before.pr, config_yaml=config_yaml)
+    return _build_verification(before, after), after

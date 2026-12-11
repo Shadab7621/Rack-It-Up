@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
+import hcl2
+
 from engine.schema import ParsedResource
+
+_TF_REF_RE = re.compile(r"aws_[a-z0-9_]+\.[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*")
 
 
 def _extract_refs(node: Any) -> list[str]:
@@ -80,3 +85,50 @@ def parse_plan_file(path: str | Path) -> list[ParsedResource]:
     """Load a `plan.json` file from disk and parse it."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return parse_plan(data)
+
+
+def _extract_hcl_refs(value: Any) -> list[str]:
+    """Recursively find Terraform `aws_type.name` references in HCL attribute values."""
+    refs: list[str] = []
+    if isinstance(value, str):
+        refs.extend(_TF_REF_RE.findall(value))
+    elif isinstance(value, list):
+        for item in value:
+            refs.extend(_extract_hcl_refs(item))
+    elif isinstance(value, dict):
+        for v in value.values():
+            refs.extend(_extract_hcl_refs(v))
+    return refs
+
+
+def parse_hcl(tf_text: str) -> list[ParsedResource]:
+    """Parse raw Terraform HCL (.tf) text into normalized ParsedResource objects."""
+    parsed = hcl2.loads(tf_text)
+    resources: list[ParsedResource] = []
+
+    for block in parsed.get("resource", []) or []:
+        if not isinstance(block, dict):
+            continue
+        for rtype, instances in block.items():
+            if not isinstance(instances, dict):
+                continue
+            for rname, attrs in instances.items():
+                if not isinstance(attrs, dict):
+                    continue
+                field_refs: dict[str, list[str]] = {}
+                for field, val in attrs.items():
+                    found = _extract_hcl_refs(val)
+                    if found:
+                        field_refs[field] = list(dict.fromkeys(found))
+                resources.append(
+                    ParsedResource(
+                        address=f"{rtype}.{rname}",
+                        type=rtype,
+                        name=rname,
+                        actions=["create"],
+                        attributes=attrs,
+                        references=field_refs,
+                    )
+                )
+
+    return resources
