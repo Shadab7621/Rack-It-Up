@@ -16,7 +16,7 @@ Built for **Rack It Up 2026** (48-hour online hackathon on Unstop, by Karma Ente
 6. **Deploy early.** A public URL must exist by about hour 6. 30% of the score is a working deployed demo.
 7. **UI work:** per the user's global CLAUDE.md, load a fitting design skill first (`taste-skill`, `frontend-ui-engineering`, `dataviz` for charts), read `~/.claude/DESIGN.md` (there is no project DESIGN.md yet), and verify UI in a real browser with the `playwright-cli` skill. Ask before adding Lenis, GSAP or React Bits.
 8. **Claude API:** use model `claude-sonnet-5-5` and load the `claude-api` skill before writing API code. Do not rely on memory for parameters.
-9. **OxCode bonus track:** to qualify for "Best Build with OxCode" the code must be **committed using the OxCode agent**. Decide at hour 0 whether we do this, and then do it from the first commit.
+9. **OxCode bonus track (REQUIRED):** We ARE competing for **"Best Build with OxCode"**. Both teammates must install OxCode (`npm install -g oxcode-ai`), authenticate (`oxcode login`), and make **all git commits using the OxCode agent** (keep default attribution enabled—do not use `--no-attribution`).
 10. When a task is finished, update the **Progress log** (section 14) so the next session does not start blank.
 11. **Strict Git & PR workflow:** NEVER commit or push directly to `main`. Always work on a dedicated feature branch (e.g. `feat/engine-...` for Person A, `feat/api-ui-...` for Person B), push the branch, and open a Pull Request on GitHub. Before pulling or merging a teammate's changes into local `main`, run `git fetch origin`, have the AI inspect the diff (`git diff main..origin/<branch>`) and run tests/build checks, and only pull/merge once verified.
 
@@ -259,7 +259,13 @@ Each PR should be reproducible with one command and have cached Claude output.
 | **Person B (Product, API, UI & Render)** | FastAPI backend + Postgres DB, Render deployment, React + Vite + React Flow UI, GitHub Action (`action/`), pitch assets | `api/`, `web/`, `action/` |
 | **Both** | `explain.py` (Claude layer), `preflight-demo` repo + 3 scripted PRs, demo video, deck, Unstop submission | `engine/explain.py`, `preflight-demo` |
 
-### Mandatory Git & PR Workflow (Both Teammates)
+### Mandatory Git, OxCode & PR Workflow (Both Teammates)
+0. **Install & log in to OxCode (required for bonus track):**
+   ```bash
+   npm install -g oxcode-ai
+   oxcode login
+   ```
+   All git commits must be made using the **OxCode agent** (e.g. `oxcode "stage and commit my changes with a clear message"`) so OxCode attribution is recorded.
 1. **Never push directly to `main`.** Always pull latest `main` first, then create a branch:
    ```bash
    git checkout main
@@ -346,3 +352,4 @@ Your job is to ship the **live deployed product** (FastAPI + Postgres + React Fl
 ## 14. Progress log (update at the end of every session)
 - 11 Dec 2026: README written; no code yet. Next: confirm registration + sponsor statements, then at 18:00 IST create repo layout (section 5), schema (section 6), and the public deploy skeleton.
 - 11 Dec 2026 (18:35 IST): Initialized git repo connected to `https://github.com/Shadab7621/Rack-It-Up.git`, defined Person A (Engine) / Person B (Product, API, UI & Render) split, added strict branch + PR review-before-pull workflow and Person B guide to `README.md`.
+- 11 Dec 2026 (18:38 IST): Installed `oxcode-ai` (`0.12.0`) and locked in the OxCode bonus track rule in `README.md` (`npm install -g oxcode-ai`, `oxcode login`, commit via OxCode).
