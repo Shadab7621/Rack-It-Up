@@ -17,7 +17,7 @@ Built for **Rack It Up 2026** (48-hour online hackathon on Unstop, by Karma Ente
 7. **UI work:** per the user's global CLAUDE.md, load a fitting design skill first (`taste-skill`, `frontend-ui-engineering`, `dataviz` for charts), read `~/.claude/DESIGN.md` (there is no project DESIGN.md yet), and verify UI in a real browser with the `playwright-cli` skill. Ask before adding Lenis, GSAP or React Bits.
 8. **Gemini API:** use **Google Gemini** (`gemini-2.5-flash` via the official `google-genai` SDK) with `GEMINI_API_KEY` set in `.env` / Render environment variables. **Never commit API keys to git.**
 9. **OxCode bonus track (REQUIRED):** We ARE competing for **"Best Build with OxCode"**. Both teammates must install OxCode (`npm install -g oxcode-ai`), authenticate (`oxcode login`), and make **all git commits using the OxCode agent** (keep default attribution enabled—do not use `--no-attribution`).
-10. When a task is finished, update the **Progress log** (section 14) so the next session does not start blank.
+10. **Update `progress.md` after every successful push:** Whenever code or docs are pushed to GitHub, update [`progress.md`](progress.md) with what was shipped, test/build results, and the next steps so any AI session (Antigravity, Claude, or OxCode) can resume immediately without losing context.
 11. **Strict Git & PR workflow:** NEVER commit or push directly to `main`. Always work on a dedicated feature branch (e.g. `feat/engine-...` for Person A, `feat/api-ui-...` for Person B), push the branch, and open a Pull Request on GitHub. Before pulling or merging a teammate's changes into local `main`, run `git fetch origin`, have the AI inspect the diff (`git diff main..origin/<branch>`) and run tests/build checks, and only pull/merge once verified.
 
 ---
@@ -287,7 +287,7 @@ Each PR should be reproducible with one command and have cached Gemini output.
    git commit -m "feat: short description"
    git push -u origin feat/your-feature-name
    ```
-3. **Review before pulling into `main`:** When your teammate pushes a branch or opens a PR, do **not** blind-pull it into your local `main`. First run `git fetch origin`, ask your AI assistant to review `origin/<branch>` (check schema compatibility, run tests/builds), and only merge/pull into `main` once it passes.
+3. **Review before approving/merging into `main`:** `main` is protected and requires a Pull Request + 1 approval. When your teammate opens a PR on GitHub, **never** blind-approve or merge it. First fetch (`git fetch origin --prune`), have your AI assistant (Antigravity or Claude) check open PRs, inspect `git diff origin/main..origin/<branch>`, verify schema alignment with `engine/schema.py`, and run `pytest` + `web/` build (`npm run build`). Only approve & merge on GitHub once all checks pass; close broken or accidental revert PRs.
 
 ### Person B: What to Do & How to Do It (Updated)
 **Already completed on `main` for you:** `engine/` (including `run_preflight()` + `render_pr_comment()`) and `action/` (`action/preflight.yml` + `action/post_pr_comment.py`) are ready to import and use. You do **not** need stubs or to rewrite the GitHub Action.
@@ -352,11 +352,5 @@ Your job now is to ship the **FastAPI + Postgres API (`api/`)**, the **React Flo
 - **NAT gateway:** lets private servers reach the internet; billed hourly plus per GB.
 - **Runway:** months of cash left = cash balance / monthly burn.
 
-## 14. Progress log (update at the end of every session)
-- 11 Dec 2026: README written; no code yet. Next: confirm registration + sponsor statements, then at 18:00 IST create repo layout (section 5), schema (section 6), and the public deploy skeleton.
-- 11 Dec 2026 (18:35 IST): Initialized git repo connected to `https://github.com/Shadab7621/Rack-It-Up.git`, defined Person A (Engine) / Person B (Product, API, UI & Render) split, added strict branch + PR review-before-pull workflow and Person B guide to `README.md`.
-- 11 Dec 2026 (18:38 IST): Installed `oxcode-ai` (`0.12.0`) and locked in the OxCode bonus track rule in `README.md` (`npm install -g oxcode-ai`, `oxcode login`, commit via OxCode).
-- 11 Dec 2026 (19:22 IST): Built deterministic engine (`schema.py`, `parser.py` + HCL fallback, `graph.py`, `attack_paths.py`, `cost_traps.py`, `secrets.py`, `pricing.py`, `scoring.py`, `verifier.py`) on `main` (10/10 tests passing); switched AI layer in `README.md` to **Google Gemini** (`gemini-2.5-flash` via `google-genai` + `GEMINI_API_KEY` in `.env`).
-- 11 Dec 2026 (19:45 IST): Added `spend_guard.py` (Python AST AI-spend guard), 3 scripted demo fixtures (`tests/fixtures/demos/`), `cli.py`, persistent Gemini response cache (`engine/cache/`), multi-round **self-healing fix loop** (`run_preflight(..., max_fix_rounds=2)`), and `report.py` (GitHub PR Markdown + Mermaid attack-path diagram). **Pitch talking points:** (1) Deterministic engine decides `block`/`allow`, never the LLM; (2) Self-healing loop re-runs the engine on Gemini's patch up to 3 rounds until `0` findings are proven; (3) Zero cloud credentials required; (4) INR cost ranges + startup runway impact; (5) Auto-generated Mermaid attack-path diagram right in the PR comment.
-- 11 Dec 2026 (20:30 IST): Added `mcp_server.py` (`analyze_terraform`, `verify_fix` MCP tools via `mcp` 2.3.0) and `minimum_edge_cut` choke-point + `blast_radius` graph analysis (`22/22` tests passing); updated `README.md` with all implemented features.
-- 11 Dec 2026 (22:25 IST): Completed Person B deliverables on `feature/new-changes`: FastAPI + SQLAlchemy (`api/main.py`, `api/db.py`) supporting Render Postgres / local SQLite, React + Vite + React Flow dashboard (`web/`) with Overview, Live PR Simulator, interactive attack-path graph, and "Show Verified Fix" toggle, plus `render.yaml` Blueprint (`33/33` pytest tests and `web/` production build passing).
+## 14. Progress log
+See [`progress.md`](progress.md) for the live, up-to-date project progress log (updated after every successful push).
