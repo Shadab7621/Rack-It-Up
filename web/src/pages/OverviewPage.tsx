@@ -1,18 +1,20 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowRight,
+  Calendar,
   CheckCircle2,
   Code2,
-  Flame,
-  IndianRupee,
+  Link2,
+  MoreHorizontal,
   Play,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
+  Sparkles,
+  Zap,
 } from "lucide-react";
 import { analyzeInfra, fetchDemos, fetchRuns } from "../api";
+import { CursorTooltip, type CursorTooltipState } from "../components/CursorTooltip";
 import type { DemoScenario, RunSummary } from "../types";
 
 const SAMPLE_CONFIG = `monthly_budget: 15000
@@ -27,6 +29,16 @@ export function OverviewPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [activeStage, setActiveStage] = useState(2);
+  const [hoveredRiskIdx, setHoveredRiskIdx] = useState<number | null>(null);
+  const [tooltip, setTooltip] = useState<CursorTooltipState | null>(null);
+
+  function showTip(e: { clientX: number; clientY: number }, content: ReactNode) {
+    setTooltip({ x: e.clientX, y: e.clientY, content });
+  }
+  function hideTip() {
+    setTooltip(null);
+  }
 
   const [showCustom, setShowCustom] = useState(false);
   const [customTf, setCustomTf] = useState("");
@@ -53,19 +65,139 @@ export function OverviewPage() {
     void loadData();
   }, [loadData]);
 
-  const stats = useMemo(() => {
-    const blocked = runs.filter((r) => r.verdict.decision === "block");
+  const metrics = useMemo(() => {
+    const totalRuns = runs.length;
+    const blockedRuns = runs.filter((r) => r.verdict.decision === "block");
+    const allowedRuns = runs.filter((r) => r.verdict.decision === "allow");
     const totalRisks = runs.reduce((acc, r) => acc + r.findings_count, 0);
-    const inrFlagged = blocked.reduce((acc, r) => acc + (r.cost.monthly_expected || 0), 0);
-    const verifiedCount = runs.filter((r) => r.verification?.passed).length;
+    const totalBlast = runs.reduce((acc, r) => acc + r.blast_radius, 0);
+    const verifiedPatches = runs.filter((r) => r.has_verified_graph).length;
+    const zeroRiskVerified = runs.filter((r) => r.verification?.passed).length;
+
+    const blockedSpend = blockedRuns.reduce((acc, r) => acc + (r.cost.monthly_expected || 0), 0);
+    const allowedSpend = allowedRuns.reduce((acc, r) => acc + (r.cost.monthly_expected || 0), 0);
+    const totalSpend = blockedSpend + allowedSpend;
+
+    const avgRisk =
+      totalRuns > 0
+        ? Math.round(runs.reduce((acc, r) => acc + r.verdict.risk_score, 0) / totalRuns)
+        : 0;
+
+    const peakRun = runs.reduce<RunSummary | null>(
+      (best, cur) => (!best || cur.findings_count > best.findings_count ? cur : best),
+      null
+    );
+
+    const beforeFindingsSum = runs.reduce(
+      (acc, r) => acc + (r.verification?.findings_before ?? r.findings_count),
+      0
+    );
+    const afterFindingsSum = runs.reduce(
+      (acc, r) => acc + (r.verification?.findings_after ?? r.findings_count),
+      0
+    );
+    const reductionPct =
+      beforeFindingsSum > 0
+        ? Math.round(((beforeFindingsSum - afterFindingsSum) / beforeFindingsSum) * 100)
+        : 100;
+
     return {
-      totalRuns: runs.length,
-      blockedCount: blocked.length,
+      totalRuns,
+      blockedCount: blockedRuns.length,
+      allowedCount: allowedRuns.length,
       totalRisks,
-      inrFlagged,
-      verifiedCount,
+      totalBlast,
+      verifiedPatches,
+      zeroRiskVerified,
+      blockedSpend,
+      allowedSpend,
+      totalSpend,
+      avgRisk,
+      peakRun,
+      reductionPct,
     };
   }, [runs]);
+
+  const funnelStages = useMemo(() => {
+    const base = Math.max(metrics.totalRuns, 1);
+    const raw = [
+      {
+        label: "PRs Scanned",
+        value: metrics.totalRuns,
+        sub: "No AWS keys",
+        ratio: 100,
+      },
+      {
+        label: "Blast Radius",
+        value: metrics.totalBlast,
+        sub: "Exposed nodes",
+        ratio: Math.min(100, Math.round((metrics.totalBlast / Math.max(base * 4, 1)) * 100)),
+      },
+      {
+        label: "Risks Flagged",
+        value: metrics.totalRisks,
+        sub: "Deterministic",
+        ratio: Math.min(100, Math.round((metrics.totalRisks / Math.max(base * 4, 1)) * 100)),
+      },
+      {
+        label: "PRs Blocked",
+        value: metrics.blockedCount,
+        sub: "Merge gated",
+        ratio: Math.round((metrics.blockedCount / base) * 100),
+      },
+      {
+        label: "Verified Patches",
+        value: metrics.verifiedPatches,
+        sub: `${metrics.zeroRiskVerified} zero-risk`,
+        ratio: Math.round((metrics.verifiedPatches / base) * 100),
+      },
+    ];
+    const maxVal = Math.max(...raw.map((s) => s.value), 1);
+    return raw.map((s) => ({
+      ...s,
+      heightPct: s.value === 0 ? 18 : Math.max(24, Math.round((s.value / maxVal) * 100)),
+    }));
+  }, [metrics]);
+
+  // Step-line sparkline points for Risk Score card
+  const riskSparkPoints = useMemo(() => {
+    const ordered = [...runs].slice(0, 8).reverse();
+    const values = ordered.length > 0 ? ordered.map((r) => r.verdict.risk_score) : [0, 35, 85, 65, 25];
+    const width = 260;
+    const height = 92;
+    const step = width / Math.max(values.length, 1);
+
+    let linePath = "";
+    let areaPath = `M 0 ${height}`;
+    const points = values.map((v, idx) => {
+      const x1 = idx * step;
+      const x2 = (idx + 1) * step;
+      const y = height - Math.max(8, Math.min(82, (v / 100) * 78));
+      linePath += idx === 0 ? `M ${x1} ${y} L ${x2} ${y}` : ` L ${x1} ${y} L ${x2} ${y}`;
+      areaPath += ` L ${x1} ${y} L ${x2} ${y}`;
+      return {
+        idx,
+        x1,
+        cx: x1 + step / 2,
+        y,
+        step,
+        score: v,
+        run: ordered[idx] || null,
+      };
+    });
+    areaPath += ` L ${values.length * step} ${height} Z`;
+    const peakIndex = values.indexOf(Math.max(...values));
+    const activePoint =
+      hoveredRiskIdx !== null && points[hoveredRiskIdx] ? points[hoveredRiskIdx] : points[peakIndex];
+    return {
+      linePath,
+      areaPath,
+      points,
+      activeX: activePoint.cx,
+      activeY: activePoint.y,
+      activePoint,
+    };
+  }, [runs, hoveredRiskIdx]);
 
   async function handleRunDemo(demo: DemoScenario) {
     setRunningId(demo.id);
@@ -81,6 +213,27 @@ export function OverviewPage() {
       navigate(`/runs/${res.run_id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to run demo scenario.");
+    } finally {
+      setRunningId(null);
+    }
+  }
+
+  async function handleRunAllDemos() {
+    if (demos.length === 0) return;
+    setRunningId("all");
+    setError(null);
+    try {
+      for (const demo of demos) {
+        await analyzeInfra({
+          tf_text: demo.tf_text,
+          config_yaml: demo.config_yaml,
+          pr: demo.pr,
+          with_ai: true,
+        });
+      }
+      await loadData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to run demo suite.");
     } finally {
       setRunningId(null);
     }
@@ -128,6 +281,8 @@ export function OverviewPage() {
     }
   }
 
+  const maxSpend = Math.max(metrics.totalSpend, 1);
+
   return (
     <div className="page-container">
       {error && (
@@ -142,194 +297,482 @@ export function OverviewPage() {
         </div>
       )}
 
-      {/* KPI Strip */}
-      <section className="kpi-grid" aria-label="Key Metrics">
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>PRs Analyzed</span>
-            <ShieldCheck size={16} color="#818cf8" />
-          </div>
-          <div className="kpi-value">{loading ? "—" : stats.totalRuns}</div>
-          <div className="kpi-sub">Zero cloud credentials used</div>
+      {/* Zentra-style Overview Header */}
+      <div className="page-header-row">
+        <div className="page-title-group">
+          <h1 className="page-title">Overview</h1>
+          <span className="link-chip" title="Deterministic Terraform Gatekeeper">
+            <Link2 size={14} />
+          </span>
         </div>
 
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>PRs Blocked</span>
-            <ShieldAlert size={16} color="#ef4444" />
-          </div>
-          <div className="kpi-value" style={{ color: stats.blockedCount > 0 ? "#fca5a5" : undefined }}>
-            {loading ? "—" : stats.blockedCount}
-          </div>
-          <div className="kpi-sub">Deterministic verdict gate</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Risks Caught</span>
-            <Flame size={16} color="#f59e0b" />
-          </div>
-          <div className="kpi-value">{loading ? "—" : stats.totalRisks}</div>
-          <div className="kpi-sub">{stats.verifiedCount} verified 0-risk patches</div>
-        </div>
-
-        <div className="kpi-card">
-          <div className="kpi-label">
-            <span>Blocked Monthly Spend</span>
-            <IndianRupee size={16} color="#10b981" />
-          </div>
-          <div className="kpi-value" style={{ color: "#6ee7b7" }}>
-            {loading ? "—" : `₹${Math.round(stats.inrFlagged).toLocaleString("en-IN")}`}
-          </div>
-          <div className="kpi-sub">Monthly exposure prevented</div>
-        </div>
-      </section>
-
-      {/* Interactive Demo Launcher */}
-      <section className="card">
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: "0.75rem",
-            marginBottom: "1rem",
-          }}
-        >
-          <div>
-            <h2 style={{ margin: 0, fontSize: "1.05rem" }}>Live PR Simulator</h2>
-            <p style={{ margin: "0.25rem 0 0", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-              Trigger one of the 3 scripted Terraform PRs or paste your own `.tf` / `plan.json` to inspect the attack-path graph and verified fix.
-            </p>
-          </div>
-          <button className="btn btn-sm" onClick={() => setShowCustom((v) => !v)}>
-            <Code2 size={14} /> {showCustom ? "Hide Custom Input" : "Analyze Custom Terraform"}
+        <div className="toolbar-pills">
+          <span className="date-chip">
+            <Calendar size={14} color="#64748b" />
+            Rack It Up 2026
+          </span>
+          <span style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>mode</span>
+          <span className="date-chip">Zero AWS Creds</span>
+          <button
+            className="btn btn-primary btn-sm"
+            disabled={runningId !== null || demos.length === 0}
+            onClick={() => void handleRunAllDemos()}
+          >
+            <Zap size={13} />
+            {runningId === "all" ? "Running 3 Demos..." : "Run All 3 Demos"}
           </button>
         </div>
+      </div>
 
-        <div className="demo-grid">
-          {demos.map((demo) => (
-            <div key={demo.id} className="demo-card">
-              <div>
-                <h4>{demo.title}</h4>
-                <p>{demo.description}</p>
-              </div>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-                <span className="mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                  PR #{demo.pr.number}
-                </span>
-                <button
-                  className="btn btn-primary btn-sm"
-                  disabled={runningId !== null}
-                  onClick={() => void handleRunDemo(demo)}
+      {/* Top Bento Row: Gatekeeper Funnel + Monthly Exposure */}
+      <section className="bento-top" id="simulator">
+        <div className="card">
+          <div className="card-head">
+            <h2 className="card-title">Security Gatekeeper</h2>
+            <button
+              className="icon-circle"
+              title="Toggle custom Terraform analyzer"
+              onClick={() => setShowCustom((v) => !v)}
+            >
+              <MoreHorizontal size={15} />
+            </button>
+          </div>
+
+          <div className="funnel-stages" onMouseLeave={hideTip}>
+            {funnelStages.map((stage, idx) => {
+              const isHighlighted = activeStage === idx;
+              return (
+                <div
+                  key={stage.label}
+                  className={`funnel-col ${isHighlighted ? "highlighted" : ""}`}
+                  onMouseEnter={(e) => {
+                    setActiveStage(idx);
+                    showTip(
+                      e,
+                      <>
+                        <div style={{ fontWeight: 600 }}>{stage.label}</div>
+                        <div>
+                          <strong>{stage.value}</strong> · {stage.sub} ({stage.ratio}%)
+                        </div>
+                      </>
+                    );
+                  }}
+                  onMouseMove={(e) =>
+                    showTip(
+                      e,
+                      <>
+                        <div style={{ fontWeight: 600 }}>{stage.label}</div>
+                        <div>
+                          <strong>{stage.value}</strong> · {stage.sub} ({stage.ratio}%)
+                        </div>
+                      </>
+                    )
+                  }
+                  onClick={() => setActiveStage(idx)}
                 >
-                  <Play size={13} />
-                  {runningId === demo.id ? "Analyzing..." : "Run Scenario"}
+                  <div className="funnel-stage-label">{stage.label}</div>
+                  <div className="funnel-stage-val">
+                    {loading ? "—" : stage.value.toLocaleString("en-IN")}
+                  </div>
+
+                  <div className="funnel-bar-track">
+                    <div className="funnel-bar-cap" />
+                    <div className="funnel-bar" style={{ height: `${stage.heightPct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Interactive Scenario Prompt Box */}
+          <div className="explore-box">
+            <div className="explore-header">
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                <Sparkles size={13} color="var(--text-secondary)" />
+                What would you like to simulate next?
+              </span>
+              <button className="btn btn-sm" onClick={() => setShowCustom((v) => !v)}>
+                <Code2 size={13} /> {showCustom ? "Hide Custom .tf" : "Custom .tf / Plan"}
+              </button>
+            </div>
+
+            <div className="explore-input-row" onMouseLeave={hideTip}>
+              <span>Run pre-merge check on</span>
+              {demos.map((demo) => (
+                <button
+                  key={demo.id}
+                  type="button"
+                  className="scenario-chip"
+                  disabled={runningId !== null}
+                  onMouseMove={(e) =>
+                    showTip(
+                      e,
+                      <>
+                        <div style={{ fontWeight: 600, marginBottom: 2 }}>{demo.title}</div>
+                        <div style={{ opacity: 0.85 }}>{demo.description}</div>
+                      </>
+                    )
+                  }
+                  onMouseLeave={hideTip}
+                  onClick={() => {
+                    hideTip();
+                    void handleRunDemo(demo);
+                  }}
+                >
+                  <Play size={10} />
+                  {runningId === demo.id ? "running..." : `/${demo.id}`}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {showCustom && (
+            <div className="custom-analyzer">
+              <div>
+                <label
+                  htmlFor="custom-tf"
+                  style={{ display: "block", fontSize: "0.76rem", color: "var(--text-secondary)", marginBottom: "0.35rem" }}
+                >
+                  Terraform HCL (`.tf`) or `terraform show -json` Plan JSON
+                </label>
+                <textarea
+                  id="custom-tf"
+                  className="textarea-code"
+                  placeholder='resource "aws_db_instance" "users" { publicly_accessible = true ... }'
+                  value={customTf}
+                  onChange={(e) => setCustomTf(e.target.value)}
+                />
+              </div>
+
+              <div style={{ display: "flex", flexDirection: "column", gap: "0.6rem" }}>
+                <div>
+                  <label
+                    htmlFor="custom-cfg"
+                    style={{ display: "block", fontSize: "0.76rem", color: "var(--text-secondary)", marginBottom: "0.35rem" }}
+                  >
+                    `preflight.yml` Policy & Runway Config
+                  </label>
+                  <textarea
+                    id="custom-cfg"
+                    className="textarea-code"
+                    style={{ minHeight: "100px" }}
+                    value={customConfig}
+                    onChange={(e) => setCustomConfig(e.target.value)}
+                  />
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "0.45rem" }}>
+                  <input
+                    aria-label="Repository"
+                    value={customRepo}
+                    onChange={(e) => setCustomRepo(e.target.value)}
+                    placeholder="org/repo"
+                    style={{
+                      background: "var(--bg-muted)",
+                      border: "1px solid var(--border-strong)",
+                      color: "var(--text-primary)",
+                      borderRadius: "8px",
+                      padding: "0.44rem 0.6rem",
+                      fontSize: "0.8rem",
+                    }}
+                  />
+                  <input
+                    aria-label="PR Number"
+                    value={customPrNum}
+                    onChange={(e) => setCustomPrNum(e.target.value)}
+                    placeholder="PR #"
+                    style={{
+                      background: "var(--bg-muted)",
+                      border: "1px solid var(--border-strong)",
+                      color: "var(--text-primary)",
+                      borderRadius: "8px",
+                      padding: "0.44rem 0.6rem",
+                      fontSize: "0.8rem",
+                    }}
+                  />
+                </div>
+
+                <label style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+                  <input
+                    type="checkbox"
+                    checked={customWithAi}
+                    onChange={(e) => setCustomWithAi(e.target.checked)}
+                  />
+                  Gemini patch + self-healing verifier
+                </label>
+
+                <button
+                  className="btn btn-blue"
+                  disabled={runningId !== null}
+                  onClick={() => void handleRunCustom()}
+                >
+                  <Play size={13} /> {runningId === "custom" ? "Running..." : "Analyze & Gate PR"}
                 </button>
               </div>
             </div>
-          ))}
+          )}
         </div>
 
-        {showCustom && (
-          <div className="custom-analyzer">
-            <div>
-              <label
-                htmlFor="custom-tf"
-                style={{ display: "block", fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}
-              >
-                Terraform HCL (`.tf`) or `terraform show -json` Plan JSON
-              </label>
-              <textarea
-                id="custom-tf"
-                className="textarea-code"
-                placeholder='resource "aws_db_instance" "users" { publicly_accessible = true ... }'
-                value={customTf}
-                onChange={(e) => setCustomTf(e.target.value)}
-              />
+        {/* Right Top Card: Monthly Spend Exposure */}
+        <div className="card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <div>
+            <div className="card-head" style={{ marginBottom: "0.4rem" }}>
+              <h2 className="card-title">Monthly Exposure</h2>
+              <span className="icon-circle">₹</span>
             </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-              <div>
-                <label
-                  htmlFor="custom-cfg"
-                  style={{ display: "block", fontSize: "0.78rem", color: "var(--text-secondary)", marginBottom: "0.4rem" }}
-                >
-                  `preflight.yml` Policy & Runway Config
-                </label>
-                <textarea
-                  id="custom-cfg"
-                  className="textarea-code"
-                  style={{ minHeight: "105px" }}
-                  value={customConfig}
-                  onChange={(e) => setCustomConfig(e.target.value)}
-                />
-              </div>
-
-              <div style={{ display: "grid", gridTemplateColumns: "2fr 1fr", gap: "0.5rem" }}>
-                <input
-                  aria-label="Repository"
-                  value={customRepo}
-                  onChange={(e) => setCustomRepo(e.target.value)}
-                  placeholder="org/repo"
-                  style={{
-                    background: "var(--bg-canvas)",
-                    border: "1px solid var(--border-strong)",
-                    color: "var(--text-primary)",
-                    borderRadius: "7px",
-                    padding: "0.45rem 0.6rem",
-                    fontSize: "0.8rem",
-                  }}
-                />
-                <input
-                  aria-label="PR Number"
-                  value={customPrNum}
-                  onChange={(e) => setCustomPrNum(e.target.value)}
-                  placeholder="PR #"
-                  style={{
-                    background: "var(--bg-canvas)",
-                    border: "1px solid var(--border-strong)",
-                    color: "var(--text-primary)",
-                    borderRadius: "7px",
-                    padding: "0.45rem 0.6rem",
-                    fontSize: "0.8rem",
-                  }}
-                />
-              </div>
-
-              <label style={{ display: "flex", alignItems: "center", gap: "0.5rem", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-                <input
-                  type="checkbox"
-                  checked={customWithAi}
-                  onChange={(e) => setCustomWithAi(e.target.checked)}
-                />
-                Generate Gemini explanation & run self-healing verifier
-              </label>
-
-              <button
-                className="btn btn-primary"
-                disabled={runningId !== null}
-                onClick={() => void handleRunCustom()}
-              >
-                <Play size={14} /> {runningId === "custom" ? "Running Preflight..." : "Run Preflight Gatekeeper"}
-              </button>
+            <div className="gross-value">
+              {loading ? "—" : `₹${Math.round(metrics.blockedSpend).toLocaleString("en-IN")}`}
+            </div>
+            <div style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: "-0.9rem", marginBottom: "1.2rem" }}>
+              Prevented across {metrics.blockedCount} blocked PR{metrics.blockedCount === 1 ? "" : "s"}
             </div>
           </div>
-        )}
+
+          <div onMouseLeave={hideTip}>
+            <div
+              className="hatched-metric"
+              onMouseMove={(e) =>
+                showTip(
+                  e,
+                  <>
+                    <strong>Allowed Infra:</strong> {metrics.allowedCount} PR{metrics.allowedCount === 1 ? "" : "s"} ·{" "}
+                    {metrics.totalSpend > 0 ? Math.round((metrics.allowedSpend / metrics.totalSpend) * 100) : 0}% of spend
+                  </>
+                )
+              }
+            >
+              <div className="hatched-metric-top">
+                <span>Allowed Infra</span>
+                <span className="mono" style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                  ₹{Math.round(metrics.allowedSpend).toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="hatched-bar-track">
+                <div
+                  className="hatched-bar-fill fill-green"
+                  style={{ width: `${Math.max(8, Math.round((metrics.allowedSpend / maxSpend) * 100))}%` }}
+                />
+              </div>
+            </div>
+
+            <div
+              className="hatched-metric"
+              onMouseMove={(e) =>
+                showTip(
+                  e,
+                  <>
+                    <strong>Total Evaluated:</strong> {metrics.totalRuns} PRs · avg{" "}
+                    <strong>₹{metrics.totalRuns > 0 ? Math.round(metrics.totalSpend / metrics.totalRuns).toLocaleString("en-IN") : 0}</strong>/PR
+                  </>
+                )
+              }
+            >
+              <div className="hatched-metric-top">
+                <span>Total Evaluated</span>
+                <span className="mono" style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                  ₹{Math.round(metrics.totalSpend).toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="hatched-bar-track">
+                <div
+                  className="hatched-bar-fill fill-blue"
+                  style={{ width: `${metrics.totalSpend > 0 ? 100 : 12}%` }}
+                />
+              </div>
+            </div>
+
+            <div
+              className="hatched-metric"
+              style={{ marginBottom: 0 }}
+              onMouseMove={(e) =>
+                showTip(
+                  e,
+                  <>
+                    <strong>Blocked Cost Traps:</strong> {metrics.blockedCount} blocked PR{metrics.blockedCount === 1 ? "" : "s"} ·{" "}
+                    {metrics.totalSpend > 0 ? Math.round((metrics.blockedSpend / metrics.totalSpend) * 100) : 0}% of total
+                  </>
+                )
+              }
+            >
+              <div className="hatched-metric-top">
+                <span>Blocked Cost Traps</span>
+                <span className="mono" style={{ fontWeight: 600, color: "var(--text-primary)" }}>
+                  ₹{Math.round(metrics.blockedSpend).toLocaleString("en-IN")}
+                </span>
+              </div>
+              <div className="hatched-bar-track">
+                <div
+                  className="hatched-bar-fill fill-pink"
+                  style={{ width: `${Math.max(8, Math.round((metrics.blockedSpend / maxSpend) * 100))}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      {/* PR Run History */}
-      <section className="card">
+      {/* Middle Bento Row: 3 Analytical Cards */}
+      <section className="bento-mid">
+        {/* Card 1: Risk Score Step Area */}
+        <div className="card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+          <div className="card-head">
+            <h3 className="card-title">Risk Score</h3>
+            <span className="badge badge-neutral">Avg {metrics.avgRisk}/100</span>
+          </div>
+
+          <div
+            style={{ position: "relative", paddingTop: "0.75rem" }}
+            onMouseLeave={() => {
+              setHoveredRiskIdx(null);
+              hideTip();
+            }}
+          >
+            <svg viewBox="0 0 260 96" style={{ width: "100%", height: "115px", overflow: "visible" }}>
+              <defs>
+                <linearGradient id="pinkArea" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#ec4899" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#ec4899" stopOpacity="0.02" />
+                </linearGradient>
+              </defs>
+              <path d={riskSparkPoints.areaPath} fill="url(#pinkArea)" />
+              <path d={riskSparkPoints.linePath} fill="none" stroke="#ec4899" strokeWidth="2.2" />
+              <circle cx={riskSparkPoints.activeX} cy={riskSparkPoints.activeY} r="4.2" fill="#ec4899" stroke="#ffffff" strokeWidth="1.5" />
+              {riskSparkPoints.points.map((pt) => (
+                <rect
+                  key={pt.idx}
+                  x={pt.x1}
+                  y={0}
+                  width={pt.step}
+                  height={96}
+                  fill="transparent"
+                  style={{ cursor: pt.run ? "pointer" : "default" }}
+                  onMouseMove={(e) => {
+                    setHoveredRiskIdx(pt.idx);
+                    showTip(
+                      e,
+                      pt.run ? (
+                        <>
+                          PR <strong>#{pt.run.pr.number}</strong> ({pt.run.pr.repo}) ·{" "}
+                          <strong>{pt.score}/100</strong> · {pt.run.verdict.decision.toUpperCase()}
+                        </>
+                      ) : (
+                        <>
+                          Sample step: <strong>{pt.score}/100</strong>
+                        </>
+                      )
+                    );
+                  }}
+                  onClick={() => {
+                    if (pt.run) {
+                      hideTip();
+                      navigate(`/runs/${pt.run.run_id}`);
+                    }
+                  }}
+                />
+              ))}
+            </svg>
+          </div>
+
+          <div style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
+            Hover any step to inspect PR risk score (click to open graph)
+          </div>
+        </div>
+
+        {/* Card 2: Findings Dot Matrix */}
         <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: "0.85rem",
-          }}
+          className="card"
+          style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", position: "relative" }}
         >
-          <h2 style={{ margin: 0, fontSize: "1.05rem" }}>Pull Request History</h2>
+          <div className="card-head" style={{ marginBottom: "0.5rem" }}>
+            <h3 className="card-title">Findings</h3>
+            <span className="badge badge-neutral">
+              {metrics.peakRun ? `Peak: PR #${metrics.peakRun.pr.number}` : "Ready"}
+            </span>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "1rem", marginTop: "0.4rem", position: "relative" }}>
+            <div>
+              <div style={{ fontSize: "2.25rem", fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1 }}>
+                {loading ? "—" : metrics.totalRisks}
+              </div>
+              <div style={{ fontSize: "0.76rem", color: "var(--text-muted)", marginTop: "0.35rem" }}>
+                across {metrics.totalRuns} PR check{metrics.totalRuns === 1 ? "" : "s"}
+              </div>
+            </div>
+
+            <div className="dot-matrix" onMouseLeave={hideTip}>
+              {Array.from({ length: 10 }).map((_, colIdx) => {
+                const run = runs[colIdx];
+                const dotsActive = run
+                  ? Math.min(6, Math.max(1, run.findings_count))
+                  : [1, 2, 1, 4, 6, 3, 2, 1, 2, 1][colIdx];
+                const isPeak = run && metrics.peakRun?.run_id === run.run_id;
+                return (
+                  <div
+                    key={colIdx}
+                    className="dot-col"
+                    onMouseMove={(e) => {
+                      if (!run) return;
+                      showTip(
+                        e,
+                        <>
+                          PR <strong>#{run.pr.number}</strong> ·{" "}
+                          <strong>{run.findings_count}</strong> finding(s) · ₹
+                          {Math.round(run.cost.monthly_expected).toLocaleString("en-IN")}/mo
+                        </>
+                      );
+                    }}
+                    onClick={() => {
+                      if (run) {
+                        hideTip();
+                        navigate(`/runs/${run.run_id}`);
+                      }
+                    }}
+                  >
+                    {Array.from({ length: 6 }).map((__, rowIdx) => {
+                      const lit = rowIdx < dotsActive;
+                      return (
+                        <span
+                          key={rowIdx}
+                          className={`dot-cell ${lit ? (isPeak ? "peak" : "active") : ""}`}
+                        />
+                      );
+                    })}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Card 3: Gradient Insights Card */}
+        <div className="insights-card">
+          <div className="insights-pill">
+            <Sparkles size={13} /> Insights
+          </div>
+
+          <div>
+            <div className="insights-big">
+              {metrics.totalRuns > 0 ? `${metrics.reductionPct}%` : "0 Creds"}
+            </div>
+            <div style={{ fontSize: "0.86rem", lineHeight: 1.42, color: "rgba(255,255,255,0.92)" }}>
+              {metrics.totalRuns > 0
+                ? "Verified risk reduction after re-running the deterministic engine on Gemini patches."
+                : "Preflight gates Terraform PRs from plan JSON & HCL without any AWS credentials."}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Bottom Card: Pull Request History Table */}
+      <section className="card" id="history">
+        <div className="card-head">
+          <div>
+            <h2 className="card-title">Pull Request History</h2>
+            <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
+              Click any run to inspect the interactive React Flow attack-path graph and verified patch
+            </p>
+          </div>
           <button className="btn btn-sm" onClick={() => void loadData()} disabled={loading}>
             <RefreshCw size={13} /> Refresh
           </button>
@@ -339,9 +782,9 @@ export function OverviewPage() {
           <div className="empty-state">Loading PR analysis runs...</div>
         ) : runs.length === 0 ? (
           <div className="empty-state">
-            <p style={{ marginBottom: "0.75rem" }}>No pull request analyses recorded yet.</p>
+            <p style={{ marginBottom: "0.65rem" }}>No pull request analyses recorded yet.</p>
             <p style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-              Click any scenario in the <strong>Live PR Simulator</strong> above to see Preflight block an attack path and verify the fix.
+              Click <strong>Run All 3 Demos</strong> above or pick a scenario chip in the Security Gatekeeper card.
             </p>
           </div>
         ) : (
@@ -432,6 +875,8 @@ export function OverviewPage() {
           </div>
         )}
       </section>
+
+      <CursorTooltip tooltip={tooltip} />
     </div>
   );
 }

@@ -61,7 +61,6 @@ export function buildFlowElements(
   const chokeSet = new Set(graph.choke_points);
   const allClean = verifiedMode && findings.length === 0;
 
-  // Group nodes by topological column for deterministic non-overlapping layout
   const columns = new Map<number, GraphNodeData[]>();
   for (const node of graph.nodes) {
     const col = getColumnForNode(node);
@@ -111,7 +110,7 @@ export function buildFlowElements(
         ? "#ef4444"
         : isChoke
           ? "#f59e0b"
-          : "#475569";
+          : "#94a3b8";
 
     return {
       id: `e-${index}-${edge.from}-${edge.to}`,
@@ -121,20 +120,20 @@ export function buildFlowElements(
       animated: isAttackEdge || allClean,
       style: {
         stroke,
-        strokeWidth: isAttackEdge ? 2.8 : allClean ? 2 : 1.75,
+        strokeWidth: isAttackEdge ? 2.8 : allClean ? 2.1 : 1.75,
       },
       labelStyle: {
-        fill: isAttackEdge ? "#fca5a5" : allClean ? "#6ee7b7" : "#94a3b8",
+        fill: isAttackEdge ? "#b91c1c" : allClean ? "#047857" : "#475569",
         fontSize: 11,
         fontFamily: "JetBrains Mono, monospace",
-        fontWeight: 500,
+        fontWeight: 600,
       },
       labelBgStyle: {
-        fill: "#0f172a",
-        fillOpacity: 0.9,
+        fill: "#ffffff",
+        fillOpacity: 0.94,
       },
-      labelBgPadding: [6, 3],
-      labelBgBorderRadius: 4,
+      labelBgPadding: [7, 3],
+      labelBgBorderRadius: 6,
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: stroke,

@@ -24,6 +24,8 @@ import {
   ToggleRight,
 } from "lucide-react";
 import { fetchRun, fetchRunReport, fetchVerifiedRun } from "../api";
+import type { ThemeMode } from "../App";
+import { CursorTooltip, type CursorTooltipState } from "../components/CursorTooltip";
 import { InfraNode } from "../components/InfraNode";
 import type { PreflightResult } from "../types";
 import { buildFlowElements } from "../utils/graphLayout";
@@ -32,7 +34,7 @@ const nodeTypes: NodeTypes = {
   infraNode: InfraNode,
 };
 
-export function RunDetailPage() {
+export function RunDetailPage({ theme = "light" }: { theme?: ThemeMode }) {
   const { runId = "" } = useParams();
   const [run, setRun] = useState<PreflightResult | null>(null);
   const [verifiedRun, setVerifiedRun] = useState<PreflightResult | null>(null);
@@ -42,6 +44,7 @@ export function RunDetailPage() {
 
   const [showVerifiedFix, setShowVerifiedFix] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [nodeTooltip, setNodeTooltip] = useState<CursorTooltipState | null>(null);
   const [activeTab, setActiveTab] = useState<"ai" | "report">("ai");
   const [copiedPatch, setCopiedPatch] = useState(false);
 
@@ -86,6 +89,43 @@ export function RunDetailPage() {
       (f) => f.resources.includes(selectedNodeId) || f.path.includes(selectedNodeId)
     );
   }, [activeData, selectedNodeId]);
+
+  function handleNodeHover(e: React.MouseEvent, nodeId: string) {
+    if (!activeData) return;
+    const node = activeData.graph.nodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    const related = activeData.findings.filter(
+      (f) => f.resources.includes(nodeId) || f.path.includes(nodeId)
+    );
+    const outgoing = activeData.graph.edges.filter((edge) => edge.from === nodeId).length;
+    const incoming = activeData.graph.edges.filter((edge) => edge.to === nodeId).length;
+    setNodeTooltip({
+      x: e.clientX,
+      y: e.clientY,
+      content: (
+        <div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem", marginBottom: 4 }}>
+            <strong className="mono" style={{ fontSize: "0.75rem" }}>{node.id}</strong>
+            <span style={{ textTransform: "uppercase", fontSize: "0.66rem", fontWeight: 700, opacity: 0.85 }}>
+              {showVerifiedFix && activeData.findings.length === 0 ? "safe" : node.risk}
+            </span>
+          </div>
+          <div style={{ opacity: 0.8, marginBottom: 3 }}>
+            {node.type} · {incoming} in / {outgoing} out
+          </div>
+          {related.length > 0 ? (
+            <div style={{ fontSize: "0.72rem", color: theme === "dark" ? "#b91c1c" : "#fca5a5" }}>
+              <strong>{related.length} finding(s):</strong> {related[0].why}
+            </div>
+          ) : (
+            <div style={{ fontSize: "0.72rem", color: theme === "dark" ? "#047857" : "#6ee7b7" }}>
+              No direct findings (click to filter)
+            </div>
+          )}
+        </div>
+      ),
+    });
+  }
 
   async function handleCopyPatch() {
     if (!run?.ai?.patch_tf) return;
@@ -133,7 +173,7 @@ export function RunDetailPage() {
           </Link>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
-              <h1 style={{ margin: 0, fontSize: "1.2rem" }}>
+              <h1 style={{ margin: 0, fontSize: "1.3rem", letterSpacing: "-0.02em" }}>
                 {run.pr.repo} <span className="mono">#{run.pr.number}</span>
               </h1>
               <span className={`badge badge-${activeData.verdict.decision}`}>
@@ -149,7 +189,7 @@ export function RunDetailPage() {
               </span>
               {showVerifiedFix && verifiedRun && (
                 <span className="badge badge-verified">
-                  <CheckCircle2 size={12} /> Showing Verified Post-Fix State
+                  <CheckCircle2 size={12} /> Verified Post-Fix State
                 </span>
               )}
             </div>
@@ -159,14 +199,14 @@ export function RunDetailPage() {
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-          <div className="status-pill">
+        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+          <div className="status-pill" title="Weighted deterministic score (High=35, Medium=15, Low=5, capped at 100)">
             Risk Score: <strong className="mono" style={{ color: "var(--text-primary)" }}>{activeData.verdict.risk_score}/100</strong>
           </div>
-          <div className="status-pill">
+          <div className="status-pill" title="Number of infrastructure nodes reachable from the internet">
             Blast Radius: <strong className="mono" style={{ color: "var(--text-primary)" }}>{activeData.graph.blast_radius}</strong>
           </div>
-          <div className="status-pill">
+          <div className="status-pill" title="Total deterministic findings detected in this state">
             Findings: <strong className="mono" style={{ color: "var(--text-primary)" }}>{activeData.findings.length}</strong>
           </div>
         </div>
@@ -176,9 +216,12 @@ export function RunDetailPage() {
       <section className="graph-shell">
         <div className="graph-toolbar">
           <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
-            <strong style={{ fontSize: "0.92rem" }}>Infrastructure & Attack-Path Graph</strong>
+            <strong style={{ fontSize: "0.95rem" }}>Infrastructure & Attack-Path Graph</strong>
             {activeData.graph.choke_points.length > 0 && (
-              <span className="badge badge-medium">
+              <span
+                className="badge badge-medium"
+                title="Minimum edge cut: severing these connections breaks all internet-to-data attack paths"
+              >
                 Choke Point: {activeData.graph.choke_points.join(", ")}
               </span>
             )}
@@ -216,30 +259,50 @@ export function RunDetailPage() {
               No graph nodes extracted for this configuration.
             </div>
           ) : (
-            <ReactFlow
-              nodes={nodes}
-              edges={edges}
-              nodeTypes={nodeTypes}
-              fitView
-              fitViewOptions={{ padding: 0.24 }}
-              onNodeClick={(_, node) =>
-                setSelectedNodeId((prev) => (prev === node.id ? null : node.id))
-              }
-              proOptions={{ hideAttribution: true }}
-            >
-              <Background color="#1e293b" gap={20} size={1} />
-              <Controls />
-              <MiniMap
-                nodeColor={(n) => {
-                  const d = n.data as { verifiedSafe?: boolean; risk?: string };
-                  if (d?.verifiedSafe) return "#10b981";
-                  if (d?.risk === "high") return "#ef4444";
-                  if (d?.risk === "medium") return "#f59e0b";
-                  return "#475569";
-                }}
-                style={{ background: "#0f1624", border: "1px solid rgba(148,163,184,0.2)" }}
-              />
-            </ReactFlow>
+            <>
+              <ReactFlow
+                nodes={nodes}
+                edges={edges}
+                nodeTypes={nodeTypes}
+                fitView
+                fitViewOptions={{ padding: 0.24 }}
+                onNodeClick={(_, node) =>
+                  setSelectedNodeId((prev) => (prev === node.id ? null : node.id))
+                }
+                onNodeMouseEnter={(e, node) => handleNodeHover(e, node.id)}
+                onNodeMouseMove={(e, node) => handleNodeHover(e, node.id)}
+                onNodeMouseLeave={() => setNodeTooltip(null)}
+                proOptions={{ hideAttribution: true }}
+              >
+                <Background color={theme === "dark" ? "#1e293b" : "#cbd5e1"} gap={20} size={1.2} />
+                <Controls />
+                <MiniMap
+                  nodeColor={(n) => {
+                    const d = n.data as { verifiedSafe?: boolean; risk?: string };
+                    if (d?.verifiedSafe) return "#10b981";
+                    if (d?.risk === "high") return "#ef4444";
+                    if (d?.risk === "medium") return "#f59e0b";
+                    return "#94a3b8";
+                  }}
+                  style={{
+                    background: theme === "dark" ? "#111827" : "#ffffff",
+                    border: theme === "dark" ? "1px solid rgba(148,163,184,0.2)" : "1px solid rgba(15,23,42,0.12)",
+                  }}
+                />
+              </ReactFlow>
+
+              <div className="graph-legend">
+                <span className="legend-item">
+                  <span className="legend-swatch" style={{ background: "#ef4444" }} /> Attack Path
+                </span>
+                <span className="legend-item">
+                  <span className="legend-swatch" style={{ background: "#f59e0b" }} /> Choke Point
+                </span>
+                <span className="legend-item">
+                  <span className="legend-swatch" style={{ background: "#10b981" }} /> Verified Safe
+                </span>
+              </div>
+            </>
           )}
         </div>
       </section>
@@ -249,9 +312,7 @@ export function RunDetailPage() {
         {/* Left: Deterministic Findings */}
         <section className="card" style={{ display: "flex", flexDirection: "column", gap: "0.85rem" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <h2 style={{ margin: 0, fontSize: "1rem" }}>
-              Deterministic Findings ({visibleFindings.length})
-            </h2>
+            <h2 className="card-title">Deterministic Findings ({visibleFindings.length})</h2>
             <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
               Click any graph node to filter
             </span>
@@ -262,7 +323,7 @@ export function RunDetailPage() {
               className="finding-item"
               style={{ borderColor: "var(--green-border)", background: "var(--green-bg)" }}
             >
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "#6ee7b7", fontWeight: 600 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--green-text)", fontWeight: 600 }}>
                 <CheckCircle2 size={16} />
                 {showVerifiedFix
                   ? "Verified Clean: All attack paths and policy violations resolved."
@@ -272,16 +333,14 @@ export function RunDetailPage() {
           ) : (
             visibleFindings.map((f) => (
               <div key={f.id} className="finding-item">
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
-                    <span className="mono" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                      {f.id}
-                    </span>
-                    <span className={`badge badge-${f.severity}`}>{f.severity}</span>
-                    <span className="mono" style={{ fontSize: "0.78rem", color: "var(--accent-cyan)" }}>
-                      {f.rule}
-                    </span>
-                  </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <span className="mono" style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                    {f.id}
+                  </span>
+                  <span className={`badge badge-${f.severity}`}>{f.severity}</span>
+                  <span className="mono" style={{ fontSize: "0.76rem", color: "var(--accent-blue)" }}>
+                    {f.rule}
+                  </span>
                 </div>
                 <div style={{ fontSize: "0.86rem", lineHeight: 1.48 }}>{f.why}</div>
                 {f.path.length > 0 && (
@@ -300,28 +359,28 @@ export function RunDetailPage() {
         </section>
 
         {/* Right: Cost/Runway + AI Explanation & Verified Patch */}
-        <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "1.2rem" }}>
           <section className="card">
-            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.85rem" }}>
-              <IndianRupee size={16} color="#10b981" />
-              <h2 style={{ margin: 0, fontSize: "1rem" }}>Cost & Startup Runway</h2>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.9rem" }}>
+              <IndianRupee size={16} color="#059669" />
+              <h2 className="card-title">Cost & Startup Runway</h2>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "0.65rem", marginBottom: "0.9rem" }}>
-              <div style={{ background: "var(--bg-elevated)", padding: "0.7rem", borderRadius: "8px" }}>
-                <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>LOW ({currency}/mo)</div>
+              <div style={{ background: "var(--bg-muted)", padding: "0.75rem", borderRadius: "12px", border: "1px solid var(--border-subtle)" }}>
+                <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>LOW ({currency}/mo)</div>
                 <div className="mono" style={{ fontSize: "1rem", fontWeight: 700, marginTop: "0.2rem" }}>
                   ₹{Math.round(activeData.cost.monthly_low).toLocaleString("en-IN")}
                 </div>
               </div>
-              <div style={{ background: "var(--bg-elevated)", padding: "0.7rem", borderRadius: "8px", border: "1px solid var(--border-strong)" }}>
-                <div style={{ fontSize: "0.7rem", color: "var(--text-secondary)" }}>EXPECTED</div>
-                <div className="mono" style={{ fontSize: "1rem", fontWeight: 700, marginTop: "0.2rem", color: "#fcd34d" }}>
+              <div style={{ background: "#eff6ff", padding: "0.75rem", borderRadius: "12px", border: "1px solid rgba(37, 99, 235, 0.2)" }}>
+                <div style={{ fontSize: "0.68rem", color: "#1d4ed8", fontWeight: 600 }}>EXPECTED</div>
+                <div className="mono" style={{ fontSize: "1rem", fontWeight: 700, marginTop: "0.2rem", color: "#1e3a8a" }}>
                   ₹{Math.round(activeData.cost.monthly_expected).toLocaleString("en-IN")}
                 </div>
               </div>
-              <div style={{ background: "var(--bg-elevated)", padding: "0.7rem", borderRadius: "8px" }}>
-                <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>HIGH ({currency}/mo)</div>
+              <div style={{ background: "var(--bg-muted)", padding: "0.75rem", borderRadius: "12px", border: "1px solid var(--border-subtle)" }}>
+                <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>HIGH ({currency}/mo)</div>
                 <div className="mono" style={{ fontSize: "1rem", fontWeight: 700, marginTop: "0.2rem" }}>
                   ₹{Math.round(activeData.cost.monthly_high).toLocaleString("en-IN")}
                 </div>
@@ -331,9 +390,10 @@ export function RunDetailPage() {
             {activeData.cost.runway_months_before !== null && activeData.cost.runway_months_after !== null && (
               <div
                 style={{
-                  background: "var(--bg-elevated)",
-                  padding: "0.75rem",
-                  borderRadius: "8px",
+                  background: "var(--bg-muted)",
+                  border: "1px solid var(--border-subtle)",
+                  padding: "0.75rem 0.9rem",
+                  borderRadius: "12px",
                   marginBottom: "0.75rem",
                   display: "flex",
                   alignItems: "center",
@@ -429,6 +489,8 @@ export function RunDetailPage() {
           </section>
         </div>
       </div>
+
+      <CursorTooltip tooltip={nodeTooltip} />
     </div>
   );
 }
