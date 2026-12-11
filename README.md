@@ -264,9 +264,9 @@ Each PR should be reproducible with one command and have cached Gemini output.
 
 | Person | Owns | Folders |
 |---|---|---|
-| **Person A (Engine)** | `schema.py`, `parser.py`, `graph.py`, `analyzers/`, `pricing.py`, `scoring.py`, `verifier.py`, unit tests on fixtures | `engine/`, `tests/fixtures/` |
-| **Person B (Product, API, UI & Render)** | FastAPI backend + Postgres DB, Render deployment, React + Vite + React Flow UI, GitHub Action (`action/`), pitch assets | `api/`, `web/`, `action/` |
-| **Both** | `explain.py` (Claude layer), `preflight-demo` repo + 3 scripted PRs, demo video, deck, Unstop submission | `engine/explain.py`, `preflight-demo` |
+| **Person A (Engine & Action)** | `engine/` (`schema.py`, `parser.py`, `graph.py`, `analyzers/`, `pricing.py`, `scoring.py`, `explain.py`, `verifier.py`, `pipeline.py`, `report.py`, `cli.py`, `mcp_server.py`), `action/`, `tests/` (**DONE on `main`**) | `engine/`, `action/`, `tests/` |
+| **Person B (Product, API, UI & Render)** | FastAPI backend + Postgres DB (`api/`), Render deployment, React + Vite + React Flow UI (`web/`), pitch assets | `api/`, `web/` |
+| **Both** | `preflight-demo` repo + 3 scripted PRs, demo video, deck, Unstop submission | `preflight-demo` |
 
 ### Mandatory Git, OxCode & PR Workflow (Both Teammates)
 0. **Install & log in to OxCode (required for bonus track):**
@@ -289,35 +289,29 @@ Each PR should be reproducible with one command and have cached Gemini output.
    ```
 3. **Review before pulling into `main`:** When your teammate pushes a branch or opens a PR, do **not** blind-pull it into your local `main`. First run `git fetch origin`, ask your AI assistant to review `origin/<branch>` (check schema compatibility, run tests/builds), and only merge/pull into `main` once it passes.
 
-### Person B: What to Do & How to Do It
-Your job is to ship the **live deployed product** (FastAPI + Postgres + React Flow UI on Render) and the **GitHub Action**, building against the JSON contract in **Section 6** (`engine/schema.py`) so you are never blocked waiting for Person A's engine.
+### Person B: What to Do & How to Do It (Updated)
+**Already completed on `main` for you:** `engine/` (including `run_preflight()` + `render_pr_comment()`) and `action/` (`action/preflight.yml` + `action/post_pr_comment.py`) are ready to import and use. You do **not** need stubs or to rewrite the GitHub Action.
 
-1. **Hours 0–2: Render & API Skeleton**
-   - Wait for `main` to have `engine/schema.py` (or use the exact JSON contract in Section 6).
-   - Create your branch: `git checkout -b feat/api-skeleton`.
-   - Build `api/main.py` (FastAPI) and `api/db.py` (Postgres/SQLAlchemy or `psycopg`):
+Your job now is to ship the **FastAPI + Postgres API (`api/`)**, the **React Flow Dashboard (`web/`)**, and **deploy both on Render**:
+
+1. **FastAPI + Postgres on Render (`api/main.py`, `api/db.py`)**
+   - `git pull origin main` and create your branch: `git checkout -b feat/api-and-render`.
+   - Build `api/main.py` and `api/db.py` (Postgres on Render; SQLite acceptable for quick local testing):
      - `GET /health` -> `{"status": "ok"}`
-     - `POST /analyze` -> accepts `plan.json` (or mock payload), returns a valid Section 6 JSON response (use a realistic stub fixture at first) and saves the run to Postgres.
+     - `POST /analyze` -> accepts `{ "plan": ..., "tf_text": ..., "pr": ..., "config_yaml": ... }`, calls `engine.pipeline.run_preflight(..., with_ai=True)`, saves the `PreflightResult` to Postgres, and returns `result.model_dump(by_alias=True)` (plus `"markdown_report": render_pr_comment(result)`).
      - `GET /runs` -> lists past runs from Postgres.
      - `GET /runs/{id}` -> returns the full Section 6 JSON for one run.
-   - Deploy the FastAPI service + Postgres database on **Render** early so a live API URL exists.
-2. **Hours 2–6: React Flow UI Skeleton & Live Render Deploy**
-   - In `web/`, initialize **React + Vite + TypeScript** + `@xyflow/react` (React Flow).
+   - Deploy the FastAPI service + Postgres database on **Render** (set `GEMINI_API_KEY` in Render env vars).
+2. **React + Vite + React Flow Dashboard (`web/`)**
+   - Create branch `feat/web-dashboard` (or build on your feature branch).
+   - Initialize **React + Vite + TypeScript** + `@xyflow/react` (React Flow) in `web/`.
    - Remember Section 0 rule 7: load a fitting UI/design skill before writing UI code and verify in a real browser.
-   - Build against mock JSON fixtures matching Section 6:
+   - Build:
      - **Overview page:** PR history table, total risks blocked, estimated INR saved, runway impact summary.
-     - **Run page:** Interactive React Flow node-edge graph (`internet -> alb -> ec2 -> role -> db`), highlighting attack-path edges in red, plus a **"Show Verified Fix"** toggle that switches to the post-fix state (graph turns green, risk count drops).
-   - Deploy `web/` to **Render** (connected to your Render FastAPI URL via `VITE_API_URL`) so the public URL is live by ~Hour 6.
-3. **Hours 6–24: GitHub Action & Full PR Experience**
-   - In `action/`, create the GitHub Action workflow YAML + small poster script:
-     - Triggers on `pull_request` touching `**/*.tf`.
-     - Runs `terraform init` and `terraform plan -out=plan.bin` with dummy AWS credentials + skip flags, then `terraform show -json plan.bin > plan.json`.
-     - `POST`s `plan.json` to the Render FastAPI `POST /analyze` endpoint.
-     - Posts/updates **one** PR comment (verdict badge, top attack path, cost delta + runway, AI explanation, collapsible verified patch, link to the Render dashboard run page).
-     - Sets a **required GitHub status check** (fails on `decision == "block"`).
-4. **Hours 24–32: Wire Live Engine + Polish**
-   - Replace the `POST /analyze` stub with Person A's `engine/` pipeline once merged to `main`.
-   - Polish mobile responsiveness, empty/loading/error states, and test end-to-end against the 3 scripted PRs in `preflight-demo`.
+     - **Run page:** Interactive React Flow node-edge graph (`graph.nodes` / `graph.edges`), highlighting attack-path edges in red, showing `graph.blast_radius` & `graph.choke_points`, plus a **"Show Verified Fix"** toggle that switches to the post-fix state (graph turns green, finding counts drop).
+   - Deploy `web/` to **Render** (connected to your Render FastAPI URL via `VITE_API_URL`) and test on phone + incognito.
+3. **Wire the Already-Built GitHub Action (`action/`)**
+   - Once Render is live, set `PREFLIGHT_API_URL` and `PREFLIGHT_DASHBOARD_URL` as repository variables on `preflight-demo`—`action/preflight.yml` and `action/post_pr_comment.py` are already built on `main`.
 
 **Timeline (hours from 18:00 IST, 11 Dec):**
 | Hours | Goal |
