@@ -130,9 +130,14 @@ preflight/
       secrets.py
       spend_guard.py # stretch (Python ast)
     scoring.py       # findings -> verdict (block/allow) + risk score
-    explain.py       # Claude: explanation + patch (structured output)
+    explain.py       # Gemini: explanation + patch (structured output + disk cache)
     verifier.py      # apply patch -> re-run engine -> before/after
+    pipeline.py      # run_preflight() + multi-round self-healing fix loop
+    report.py        # GitHub PR Markdown + Mermaid attack-path diagram
+    cli.py           # local/CI CLI (`python -m engine.cli`)
+    mcp_server.py    # MCP server (`analyze_terraform`, `verify_fix`)
     pricing.py       # snapshot prices from AWS public price list
+    cache/           # cached Gemini responses for instant demo runs
   api/
     main.py          # FastAPI app
     db.py
@@ -219,8 +224,11 @@ The frontend builds against fixtures of this shape while the backend is still be
 - Cache responses keyed by the finding set so demo PRs are instant and stable.
 - Prompt rule: "Only fix the listed findings. Do not change anything else."
 
-### 7.8 Verifier (`verifier.py`)
+### 7.8 Verifier & Self-Healing (`verifier.py`, `pipeline.py`)
 - Apply the patch to the Terraform, regenerate/parse the plan (or re-parse the patched HCL), run the same analyzers, and report before/after plus cost delta.
+- `run_preflight(..., with_ai=True, max_fix_rounds=2)` feeds remaining findings back into Gemini for up to 2 retry rounds to converge to `0` findings.
+- `graph.py` also computes `choke_points` (`nx.minimum_edge_cut` 1-edge fixes) and `blast_radius` (internet-reachable resources).
+- `report.py` renders the full GitHub PR Markdown comment (verdict badge, Mermaid attack-path graph, choke-point fix, INR cost/runway table, collapsible verified patch).
 - If the verifier does not reach zero findings, say so honestly in the comment ("partially fixed").
 
 ---
@@ -242,7 +250,7 @@ The frontend builds against fixtures of this shape while the backend is still be
 2. **Hidden spend trap:** NAT gateway + heavy traffic assumption (+ unthrottled AI call if the spend guard exists). Runway drops from X to Y months; fix suggested and verified.
 3. **AI-written Terraform:** a plausible-looking AI-generated config with a quiet misconfiguration, caught before merge (via PR; via MCP tool if built).
 
-Each PR should be reproducible with one command and have cached Claude output.
+Each PR should be reproducible with one command and have cached Gemini output.
 
 ---
 
@@ -356,3 +364,4 @@ Your job is to ship the **live deployed product** (FastAPI + Postgres + React Fl
 - 11 Dec 2026 (18:38 IST): Installed `oxcode-ai` (`0.12.0`) and locked in the OxCode bonus track rule in `README.md` (`npm install -g oxcode-ai`, `oxcode login`, commit via OxCode).
 - 11 Dec 2026 (19:22 IST): Built deterministic engine (`schema.py`, `parser.py` + HCL fallback, `graph.py`, `attack_paths.py`, `cost_traps.py`, `secrets.py`, `pricing.py`, `scoring.py`, `verifier.py`) on `main` (10/10 tests passing); switched AI layer in `README.md` to **Google Gemini** (`gemini-2.5-flash` via `google-genai` + `GEMINI_API_KEY` in `.env`).
 - 11 Dec 2026 (19:45 IST): Added `spend_guard.py` (Python AST AI-spend guard), 3 scripted demo fixtures (`tests/fixtures/demos/`), `cli.py`, persistent Gemini response cache (`engine/cache/`), multi-round **self-healing fix loop** (`run_preflight(..., max_fix_rounds=2)`), and `report.py` (GitHub PR Markdown + Mermaid attack-path diagram). **Pitch talking points:** (1) Deterministic engine decides `block`/`allow`, never the LLM; (2) Self-healing loop re-runs the engine on Gemini's patch up to 3 rounds until `0` findings are proven; (3) Zero cloud credentials required; (4) INR cost ranges + startup runway impact; (5) Auto-generated Mermaid attack-path diagram right in the PR comment.
+- 11 Dec 2026 (20:30 IST): Added `mcp_server.py` (`analyze_terraform`, `verify_fix` MCP tools via `mcp` 2.3.0) and `minimum_edge_cut` choke-point + `blast_radius` graph analysis (`22/22` tests passing); updated `README.md` with all implemented features.
