@@ -1,0 +1,65 @@
+# Preflight — Project Progress Log
+
+> **For any AI session (Antigravity, Claude Code, OxCode):** Read [README.md](README.md) and this file (`progress.md`) first before writing code. Update this file after every successful push.
+
+**Repo:** `https://github.com/Shadab7621/Rack-It-Up.git`  
+**Hackathon:** Rack It Up 2026 (`11 Dec 2026 18:00 IST -> 13 Dec 2026 18:00 IST`)  
+**Current Branch Protection:** `main` requires a Pull Request + 1 approval before merging.
+
+---
+
+## 1. Completed & Verified on `main`
+
+### Person A — Deterministic Engine, AI Layer, Action & Docs
+- **JSON Contract & Parser:** `engine/schema.py` (`PreflightResult` contract), `engine/parser.py` (`terraform show -json` + `python-hcl2` fallback).
+- **Graph & Choke-Points:** `engine/graph.py` (`networkx.DiGraph` for `internet -> LB/SG -> EC2 -> IAM Role -> RDS/S3`, `nx.minimum_edge_cut` 1-edge `choke_points`, `blast_radius`, `${jsonencode(...)}` IAM policy parsing).
+- **Deterministic Analyzers:**
+  - `engine/analyzers/attack_paths.py` (internet-to-data paths, open SSH/RDP/DB/all ports, public S3 / missing public access block)
+  - `engine/analyzers/cost_traps.py` + `engine/pricing.py` (INR ranges low/expected/high with `1 USD = 85 INR`, NAT Gateway, `gp2 -> gp3`, unattached EIP, oversized instances, unbounded CloudWatch logs)
+  - `engine/analyzers/secrets.py` (hard-coded passwords, AWS/API keys, PEM keys)
+  - `engine/analyzers/spend_guard.py` (Python AST check for unthrottled/uncached paid-AI endpoints)
+- **Scoring & Runway:** `engine/scoring.py` (weighted risk score, `preflight.yml` budget & runway impact `cash_balance / monthly_burn`, deterministic `block`/`allow`).
+- **Gemini AI + Self-Healing Verifier:**
+  - `engine/explain.py` (`gemini-2.5-flash` via `google-genai`, structured JSON output, persistent disk cache in `engine/cache/`, deterministic fallback if key missing; API key stored locally in gitignored `.env`, placeholder in `.env.example`)
+  - `engine/verifier.py` (`verify_tf_patch`, `verify_plan_patch` before/after proof)
+  - `engine/pipeline.py` (`run_preflight(..., with_ai=True, max_fix_rounds=2)` multi-round self-healing loop)
+- **Developer & CI Surfaces:**
+  - `engine/report.py` (GitHub PR Markdown + Mermaid attack-path diagram + choke-point fix + collapsible patch)
+  - `engine/cli.py` (`python -m engine.cli <file> [--config] [--ai] [--json] [--markdown]`)
+  - `engine/mcp_server.py` (`analyze_terraform`, `verify_fix` via `mcp` 2.3.0 `MCPServer`)
+  - `action/preflight.yml` & `action/post_pr_comment.py` (GitHub Action running `terraform plan` with dummy creds + PR comment upsert + blocking check)
+- **Demo Fixtures & Architecture Diagram:**
+  - `tests/fixtures/demos/` (`demo1_attack_path.tf`, `demo2_cost_trap.tf`, `demo3_ai_generated.tf`, `preflight.yml`)
+  - `docs/architecture.html` & `docs/architecture.svg` (embedded in `README.md` Section 3)
+
+### Person B — FastAPI Backend, Postgres, React Flow UI & Render Config
+- **Backend (`api/`):** `api/main.py` (`GET /health`, `POST /analyze`, `GET /runs`, `GET /runs/{id}`, demos endpoint) and `api/db.py` (SQLAlchemy supporting Render Postgres + local SQLite).
+- **Frontend (`web/`):** React + Vite + TypeScript + `@xyflow/react` (`OverviewPage.tsx`, `RunDetailPage.tsx`, `InfraNode.tsx`, `graphLayout.ts`, `types.ts`, `api.ts`).
+- **Deploy Config:** `render.yaml` Blueprint for Render Web Service + Postgres + Static/Web Frontend.
+
+### Verification Status (Last Run: 12 Dec 2026 00:15 IST)
+- **Python Test Suite:** `.\.venv\Scripts\python.exe -m pytest -v` -> **`33 passed in 23.41s`** (covers all analyzers, parser, graph, scoring, verifier, explain, CLI, MCP, action, and API).
+- **Frontend Build:** `cd web && npm ci && npm run build` -> **`tsc -b && vite build` passed in 9.53s** (`dist/` built cleanly).
+
+---
+
+## 2. What Remains (Next Steps to Win)
+
+1. **Render Deployment (30% of Judging Score):**
+   - Deploy `render.yaml` on Render (FastAPI + Render Postgres + React/Vite frontend).
+   - Set `GEMINI_API_KEY` on the Render FastAPI service and `VITE_API_URL` on the Render frontend.
+   - Verify the live public URL works on **phone + incognito**.
+2. **`preflight-demo` Separate Repo & 3 Live PRs:**
+   - Create `preflight-demo` on GitHub with `.github/workflows/preflight.yml` (from `action/preflight.yml`) and `PREFLIGHT_API_URL` / `PREFLIGHT_DASHBOARD_URL` repo vars.
+   - Open the 3 scripted PRs (`demo1_attack_path.tf`, `demo2_cost_trap.tf`, `demo3_ai_generated.tf`) and verify PR comments + blocking checks + live Render dashboard links.
+3. **Submission Assets (Due before Hour 46):**
+   - Record demo video (`<= 3 min`).
+   - Build pitch deck on the official Unstop template (use `docs/architecture.svg` / `docs/architecture.html`).
+   - Submit on Unstop (live link, public repo, video, deck, theme).
+
+---
+
+## 3. Push History Log
+- `11 Dec 2026`: Initialized repo, `README.md`, `engine/` deterministic core + analyzers + verifier + Gemini `explain.py` + `cli.py` + `report.py` + `mcp_server.py` + `action/` + `docs/architecture.svg`.
+- `11 Dec 2026 (22:52 IST)`: Merged PR #1 (`feature/new-changes`, `9aaa5f2`) adding `api/`, `web/`, `render.yaml`, and `tests/test_api.py`.
+- `12 Dec 2026 (00:15 IST)`: Enabled GitHub branch protection on `main` (PR + 1 approval required); verified `33/33` pytest and `web/` Vite build locally; added `progress.md`.
