@@ -1,0 +1,171 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.0",
+  "resource_changes": [
+    {
+      "address": "aws_security_group.web",
+      "type": "aws_security_group",
+      "name": "web",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "name": "web-sg",
+          "ingress": [
+            {
+              "from_port": 443,
+              "to_port": 443,
+              "protocol": "tcp",
+              "cidr_blocks": ["0.0.0.0/0"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_lb.web",
+      "type": "aws_lb",
+      "name": "web",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "name": "web-alb",
+          "internal": false,
+          "load_balancer_type": "application"
+        }
+      }
+    },
+    {
+      "address": "aws_lb_target_group.app",
+      "type": "aws_lb_target_group",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "after": { "name": "app-tg", "port": 8080, "protocol": "HTTP" }
+      }
+    },
+    {
+      "address": "aws_lb_listener.https",
+      "type": "aws_lb_listener",
+      "name": "https",
+      "change": {
+        "actions": ["create"],
+        "after": { "port": 443, "protocol": "HTTPS" }
+      }
+    },
+    {
+      "address": "aws_lb_target_group_attachment.app",
+      "type": "aws_lb_target_group_attachment",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "after": { "port": 8080 }
+      }
+    },
+    {
+      "address": "aws_iam_role.app",
+      "type": "aws_iam_role",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "after": { "name": "app-role" }
+      }
+    },
+    {
+      "address": "aws_iam_role_policy.admin",
+      "type": "aws_iam_role_policy",
+      "name": "admin",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "name": "app-admin-policy",
+          "policy": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":\"*\",\"Resource\":\"*\"}]}"
+        }
+      }
+    },
+    {
+      "address": "aws_iam_instance_profile.app",
+      "type": "aws_iam_instance_profile",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "after": { "name": "app-profile" }
+      }
+    },
+    {
+      "address": "aws_instance.app",
+      "type": "aws_instance",
+      "name": "app",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "instance_type": "t3.micro",
+          "ami": "ami-0123456789abcdef0"
+        }
+      }
+    },
+    {
+      "address": "aws_db_instance.users",
+      "type": "aws_db_instance",
+      "name": "users",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "identifier": "users-db",
+          "engine": "postgres",
+          "instance_class": "db.t3.micro",
+          "publicly_accessible": false,
+          "storage_encrypted": false
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": [
+        {
+          "address": "aws_lb.web",
+          "expressions": {
+            "security_groups": { "references": ["aws_security_group.web.id"] }
+          }
+        },
+        {
+          "address": "aws_lb_listener.https",
+          "expressions": {
+            "load_balancer_arn": { "references": ["aws_lb.web.arn"] },
+            "default_action": [
+              {
+                "target_group_arn": { "references": ["aws_lb_target_group.app.arn"] }
+              }
+            ]
+          }
+        },
+        {
+          "address": "aws_lb_target_group_attachment.app",
+          "expressions": {
+            "target_group_arn": { "references": ["aws_lb_target_group.app.arn"] },
+            "target_id": { "references": ["aws_instance.app.id"] }
+          }
+        },
+        {
+          "address": "aws_iam_role_policy.admin",
+          "expressions": {
+            "role": { "references": ["aws_iam_role.app.id"] }
+          }
+        },
+        {
+          "address": "aws_iam_instance_profile.app",
+          "expressions": {
+            "role": { "references": ["aws_iam_role.app.name"] }
+          }
+        },
+        {
+          "address": "aws_instance.app",
+          "expressions": {
+            "iam_instance_profile": { "references": ["aws_iam_instance_profile.app.name"] },
+            "vpc_security_group_ids": { "references": ["aws_security_group.web.id"] }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,216 @@
+"""Build a networkx DiGraph of infrastructure reachability and IAM trust from ParsedResource."""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+import networkx as nx
+
+from engine.schema import GraphData, GraphEdge, GraphNode, ParsedResource
+
+DATA_STORE_TYPES = {"aws_db_instance", "aws_s3_bucket"}
+
+
+def _ref_to_address(ref: str) -> str:
+    """Normalize a Terraform reference like 'aws_security_group.web.id' -> 'aws_security_group.web'."""
+    parts = ref.split(".")
+    if len(parts) >= 2:
+        return f"{parts[0]}.{parts[1]}"
+    return ref
+
+
+def _all_refs(res: ParsedResource, field: str | None = None) -> list[str]:
+    """Return normalized resource addresses referenced by `res` (optionally for one field)."""
+    raw = (
+        res.references.get(field, [])
+        if field is not None
+        else [r for refs in res.references.values() for r in refs]
+    )
+    return [_ref_to_address(r) for r in raw if "." in r]
+
+
+def _parse_policy_doc(raw: Any) -> list[dict[str, Any]]:
+    """Parse an IAM policy JSON string or dict into a list of Statement dicts."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except json.JSONDecodeError:
+            return []
+    if not isinstance(raw, dict):
+        return []
+    stmts = raw.get("Statement", [])
+    if isinstance(stmts, dict):
+        return [stmts]
+    return [s for s in stmts if isinstance(s, dict)]
+
+
+def _is_wildcard(val: Any) -> bool:
+    if val == "*":
+        return True
+    if isinstance(val, list):
+        return "*" in val
+    return False
+
+
+def _sg_public_ports(res: ParsedResource) -> list[str]:
+    """Return port labels (e.g. '443', '22', 'all') if a security group allows 0.0.0.0/0 ingress."""
+    ports: list[str] = []
+    for rule in res.attributes.get("ingress", []) or []:
+        if not isinstance(rule, dict):
+            continue
+        cidrs = rule.get("cidr_blocks") or []
+        ipv6_cidrs = rule.get("ipv6_cidr_blocks") or []
+        if "0.0.0.0/0" in cidrs or "::/0" in ipv6_cidrs:
+            from_p = rule.get("from_port")
+            to_p = rule.get("to_port")
+            if from_p == 0 and to_p in (0, 65535):
+                ports.append("all")
+            elif from_p is not None and to_p is not None and from_p == to_p:
+                ports.append(str(from_p))
+            elif from_p is not None and to_p is not None:
+                ports.append(f"{from_p}-{to_p}")
+            else:
+                ports.append("any")
+    return ports
+
+
+def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
+    """Build a directed graph of network ingress, compute-to-IAM, and IAM-to-data edges."""
+    g = nx.DiGraph()
+    by_addr = {r.address: r for r in resources}
+
+    g.add_node("internet", type="internet", label="Internet", risk="none")
+    for r in resources:
+        g.add_node(r.address, type=r.type, label=r.name or r.address, risk="none")
+
+    # 1. Internet -> public LB, public SG, public RDS
+    for r in resources:
+        if r.type == "aws_lb" and not r.attributes.get("internal", False):
+            g.add_edge("internet", r.address, kind="ingress", label="public-lb")
+
+        elif r.type == "aws_security_group":
+            for port in _sg_public_ports(r):
+                g.add_edge("internet", r.address, kind="ingress", label=f"0.0.0.0/0:{port}")
+
+        elif r.type == "aws_security_group_rule" and r.attributes.get("type") == "ingress":
+            cidrs = r.attributes.get("cidr_blocks") or []
+            if "0.0.0.0/0" in cidrs:
+                port = r.attributes.get("from_port", "any")
+                for sg_addr in _all_refs(r, "security_group_id"):
+                    if sg_addr in by_addr:
+                        g.add_edge("internet", sg_addr, kind="ingress", label=f"0.0.0.0/0:{port}")
+
+        elif r.type == "aws_db_instance" and r.attributes.get("publicly_accessible") is True:
+            port = r.attributes.get("port", 5432)
+            g.add_edge("internet", r.address, kind="ingress", label=f"public-db:{port}")
+
+    # 2. SG -> attached resources (EC2, RDS, LB)
+    for r in resources:
+        for field in ("vpc_security_group_ids", "security_groups"):
+            for sg_addr in _all_refs(r, field):
+                if sg_addr in by_addr and by_addr[sg_addr].type == "aws_security_group":
+                    g.add_edge(sg_addr, r.address, kind="security_group", label="sg")
+
+    # 3. LB -> Instance via Listener + Target Group + Attachment
+    tg_to_lbs: dict[str, set[str]] = {}
+    for r in resources:
+        if r.type == "aws_lb_listener":
+            lbs = [a for a in _all_refs(r, "load_balancer_arn") if a in by_addr]
+            tgs = [a for a in _all_refs(r, "default_action") if a in by_addr]
+            for tg in tgs:
+                tg_to_lbs.setdefault(tg, set()).update(lbs)
+
+    for r in resources:
+        if r.type == "aws_lb_target_group_attachment":
+            tgs = [a for a in _all_refs(r, "target_group_arn") if a in by_addr]
+            targets = [a for a in _all_refs(r, "target_id") if a in by_addr]
+            for tg in tgs:
+                for lb in tg_to_lbs.get(tg, ()):
+                    for target in targets:
+                        g.add_edge(lb, target, kind="routes_to", label="target")
+
+    # 4. Instance -> IAM Role (via Instance Profile)
+    profile_to_role: dict[str, str] = {}
+    for r in resources:
+        if r.type == "aws_iam_instance_profile":
+            for role_addr in _all_refs(r, "role"):
+                if role_addr in by_addr:
+                    profile_to_role[r.address] = role_addr
+
+    for r in resources:
+        if r.type == "aws_instance":
+            for prof_addr in _all_refs(r, "iam_instance_profile"):
+                role_addr = profile_to_role.get(prof_addr)
+                if role_addr:
+                    g.add_edge(r.address, role_addr, kind="assumes_role", label="instance-profile")
+
+    # 5. IAM Role -> Data Stores (via inline or attached policies)
+    policy_docs: dict[str, list[dict[str, Any]]] = {}
+    for r in resources:
+        if r.type == "aws_iam_policy":
+            policy_docs[r.address] = _parse_policy_doc(r.attributes.get("policy"))
+
+    role_policies: dict[str, list[dict[str, Any]]] = {}
+    for r in resources:
+        if r.type == "aws_iam_role_policy":
+            stmts = _parse_policy_doc(r.attributes.get("policy"))
+            for role_addr in _all_refs(r, "role"):
+                role_policies.setdefault(role_addr, []).extend(stmts)
+        elif r.type == "aws_iam_role_policy_attachment":
+            attached_stmts: list[dict[str, Any]] = []
+            for pol_addr in _all_refs(r, "policy_arn"):
+                attached_stmts.extend(policy_docs.get(pol_addr, []))
+            policy_arn = str(r.attributes.get("policy_arn", ""))
+            if "AdministratorAccess" in policy_arn:
+                attached_stmts.append({"Effect": "Allow", "Action": "*", "Resource": "*"})
+            for role_addr in _all_refs(r, "role"):
+                role_policies.setdefault(role_addr, []).extend(attached_stmts)
+
+    data_stores = [r for r in resources if r.type in DATA_STORE_TYPES]
+    for role_addr, stmts in role_policies.items():
+        if role_addr not in by_addr:
+            continue
+        for stmt in stmts:
+            if stmt.get("Effect", "Allow") != "Allow":
+                continue
+            action = stmt.get("Action")
+            resource = stmt.get("Resource")
+            if _is_wildcard(action) and _is_wildcard(resource):
+                for ds in data_stores:
+                    g.add_edge(role_addr, ds.address, kind="iam_admin", label="*/*")
+            else:
+                action_str = json.dumps(action).lower()
+                for ds in data_stores:
+                    if (ds.type == "aws_db_instance" and "rds" in action_str) or (
+                        ds.type == "aws_s3_bucket" and "s3" in action_str
+                    ):
+                        g.add_edge(role_addr, ds.address, kind="iam_access", label="policy")
+
+    return g
+
+
+def to_graph_data(g: nx.DiGraph, node_risks: dict[str, str] | None = None) -> GraphData:
+    """Serialize a networkx DiGraph into the Section 6 GraphData contract."""
+    risks = node_risks or {}
+    nodes = [
+        GraphNode(
+            id=str(node_id),
+            type=data.get("type", "unknown"),
+            label=data.get("label", str(node_id)),
+            risk=risks.get(str(node_id), data.get("risk", "none")),  # type: ignore[arg-type]
+        )
+        for node_id, data in g.nodes(data=True)
+    ]
+    edges = [
+        GraphEdge(
+            **{
+                "from": str(u),
+                "to": str(v),
+                "kind": data.get("kind", "link"),
+                "label": data.get("label", ""),
+            }
+        )
+        for u, v, data in g.edges(data=True)
+    ]
+    return GraphData(nodes=nodes, edges=edges)

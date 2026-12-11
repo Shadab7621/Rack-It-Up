@@ -1,0 +1,57 @@
+{
+  "format_version": "1.2",
+  "terraform_version": "1.9.0",
+  "resource_changes": [
+    {
+      "address": "aws_security_group.internal",
+      "type": "aws_security_group",
+      "name": "internal",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "name": "internal-sg",
+          "ingress": [
+            {
+              "from_port": 443,
+              "to_port": 443,
+              "protocol": "tcp",
+              "cidr_blocks": ["10.0.0.0/16"]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "address": "aws_lb.internal",
+      "type": "aws_lb",
+      "name": "internal",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "name": "internal-alb",
+          "internal": true
+        }
+      }
+    },
+    {
+      "address": "aws_db_instance.users",
+      "type": "aws_db_instance",
+      "name": "users",
+      "change": {
+        "actions": ["create"],
+        "after": {
+          "identifier": "users-db",
+          "engine": "postgres",
+          "instance_class": "db.t3.micro",
+          "publicly_accessible": false,
+          "storage_encrypted": true
+        }
+      }
+    }
+  ],
+  "configuration": {
+    "root_module": {
+      "resources": []
+    }
+  }
+}
