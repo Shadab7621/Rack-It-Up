@@ -287,7 +287,7 @@ Each PR should be reproducible with one command and have cached Gemini output.
    git commit -m "feat: short description"
    git push -u origin feat/your-feature-name
    ```
-3. **Review before pulling into `main`:** When your teammate pushes a branch or opens a PR, do **not** blind-pull it into your local `main`. First run `git fetch origin`, ask your AI assistant to review `origin/<branch>` (check schema compatibility, run tests/builds), and only merge/pull into `main` once it passes.
+3. **Review before approving/merging into `main`:** `main` is protected and requires a Pull Request + 1 approval. When your teammate opens a PR on GitHub, **never** blind-approve or merge it. First fetch (`git fetch origin --prune`), have your AI assistant (Antigravity or Claude) check open PRs, inspect `git diff origin/main..origin/<branch>`, verify schema alignment with `engine/schema.py`, and run `pytest` + `web/` build (`npm run build`). Only approve & merge on GitHub once all checks pass; close broken or accidental revert PRs.
 
 ### Person B: What to Do & How to Do It (Updated)
 **Already completed on `main` for you:** `engine/` (including `run_preflight()` + `render_pr_comment()`) and `action/` (`action/preflight.yml` + `action/post_pr_comment.py`) are ready to import and use. You do **not** need stubs or to rewrite the GitHub Action.
