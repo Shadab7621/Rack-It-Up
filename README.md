@@ -10,12 +10,12 @@ Built for **Rack It Up 2026** (48-hour online hackathon on Unstop, by Karma Ente
 
 1. **Read this whole README before writing anything.** Do not scaffold or invent structure that is not described here. If something is missing or ambiguous, ask the user.
 2. **Code may only be written during the hack: 11 Dec 2026 18:00 IST -> 13 Dec 2026 18:00 IST.** Before that, only planning, learning, accounts and design are allowed. (Rule: "All code must be written during the hackathon. Open-source libraries, frameworks, APIs and AI tools are allowed; pre-built projects are not.")
-3. **The LLM never decides.** Block/allow comes only from the deterministic rules engine. Claude only explains and drafts patches.
+3. **The LLM never decides.** Block/allow comes only from the deterministic rules engine. Gemini only explains and drafts patches.
 4. **Never use real AWS credentials.** Everything runs from code and plan JSON.
 5. **Keep the codebase small and understandable.** The two humans must be able to explain every module to a judge. Prefer small functions, one test per analyzer, and ask for an explanation of any module you generate.
 6. **Deploy early.** A public URL must exist by about hour 6. 30% of the score is a working deployed demo.
 7. **UI work:** per the user's global CLAUDE.md, load a fitting design skill first (`taste-skill`, `frontend-ui-engineering`, `dataviz` for charts), read `~/.claude/DESIGN.md` (there is no project DESIGN.md yet), and verify UI in a real browser with the `playwright-cli` skill. Ask before adding Lenis, GSAP or React Bits.
-8. **Claude API:** use model `claude-sonnet-5-5` and load the `claude-api` skill before writing API code. Do not rely on memory for parameters.
+8. **Gemini API:** use **Google Gemini** (`gemini-4-hydrogen` via the official `google-genai` SDK) with `GEMINI_API_KEY` set in `.env` / Render environment variables. **Never commit API keys to git.**
 9. **OxCode bonus track (REQUIRED):** We ARE competing for **"Best Build with OxCode"**. Both teammates must install OxCode (`npm install -g oxcode-ai`), authenticate (`oxcode login`), and make **all git commits using the OxCode agent** (keep default attribution enabled—do not use `--no-attribution`).
 10. When a task is finished, update the **Progress log** (section 14) so the next session does not start blank.
 11. **Strict Git & PR workflow:** NEVER commit or push directly to `main`. Always work on a dedicated feature branch (e.g. `feat/engine-...` for Person A, `feat/api-ui-...` for Person B), push the branch, and open a Pull Request on GitHub. Before pulling or merging a teammate's changes into local `main`, run `git fetch origin`, have the AI inspect the diff (`git diff main..origin/<branch>`) and run tests/build checks, and only pull/merge once verified.
@@ -109,7 +109,7 @@ The editorial version of this diagram (made with the diagram-design skill) was g
 | DB | **Postgres** (Supabase or Render) | Runs, findings, history. SQLite is acceptable for the first hours only |
 | Frontend | **React + Vite + TypeScript**, **React Flow** (`@xyflow/react`) | Graph view + dashboard, mobile-friendly |
 | CI | **GitHub Action** (workflow YAML) | Runs plan, calls API, posts PR comment, sets check status |
-| AI | **Claude `claude-sonnet-5-5`** via Anthropic API | Structured JSON output; cache results for demo PRs |
+| AI | **Google Gemini (`gemini-4-hydrogen`)** via `google-genai` | Structured JSON output (`GEMINI_API_KEY` in `.env`); cache results for demo PRs |
 | Hosting | Render or Vercel (any host allowed) | Decide at hour 0; deploy by hour ~6 |
 
 Not in scope: live AWS polling, LocalStack, multi-cloud adapters (post-hack / semi-final).
@@ -213,8 +213,9 @@ The frontend builds against fixtures of this shape while the backend is still be
 ### 7.6 Pricing (`pricing.py`)
 - Use a **snapshot** of AWS's public Price List for the ~15 types. Look up current numbers at build time; do not hard-code remembered prices. Show INR with the exchange rate stated.
 
-### 7.7 Claude layer (`explain.py`)
+### 7.7 Gemini layer (`explain.py`)
 - Input: the deterministic findings (JSON). Output (structured): plain-language explanation + `.tf` patch.
+- Uses `google-genai` (`gemini-4-hydrogen`) with `GEMINI_API_KEY` from `.env` / environment, plus a deterministic fallback if no key is set.
 - Cache responses keyed by the finding set so demo PRs are instant and stable.
 - Prompt rule: "Only fix the listed findings. Do not change anything else."
 
@@ -353,3 +354,4 @@ Your job is to ship the **live deployed product** (FastAPI + Postgres + React Fl
 - 11 Dec 2026: README written; no code yet. Next: confirm registration + sponsor statements, then at 18:00 IST create repo layout (section 5), schema (section 6), and the public deploy skeleton.
 - 11 Dec 2026 (18:35 IST): Initialized git repo connected to `https://github.com/Shadab7621/Rack-It-Up.git`, defined Person A (Engine) / Person B (Product, API, UI & Render) split, added strict branch + PR review-before-pull workflow and Person B guide to `README.md`.
 - 11 Dec 2026 (18:38 IST): Installed `oxcode-ai` (`0.12.0`) and locked in the OxCode bonus track rule in `README.md` (`npm install -g oxcode-ai`, `oxcode login`, commit via OxCode).
+- 11 Dec 2026 (19:22 IST): Built deterministic engine (`schema.py`, `parser.py` + HCL fallback, `graph.py`, `attack_paths.py`, `cost_traps.py`, `secrets.py`, `pricing.py`, `scoring.py`, `verifier.py`) on `main` (10/10 tests passing); switched AI layer in `README.md` to **Google Gemini** (`gemini-4-hydrogen` via `google-genai` + `GEMINI_API_KEY` in `.env`).
