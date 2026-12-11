@@ -1,0 +1,85 @@
+"""Deterministic risk scoring, runway impact, and block/allow verdict engine."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import yaml
+
+from engine.schema import CostEstimate, Finding, Severity, Verdict
+
+SEVERITY_WEIGHTS: dict[Severity, int] = {
+    "high": 35,
+    "medium": 15,
+    "low": 5,
+}
+SEVERITY_RANK: dict[Severity, int] = {"low": 1, "medium": 2, "high": 3}
+
+
+@dataclass
+class PreflightConfig:
+    """Policy thresholds loaded from `preflight.yml` in the target repo."""
+
+    monthly_budget: float | None = None
+    cash_balance: float | None = None
+    monthly_burn: float | None = None
+    block_on: Severity = "high"
+    approved: bool = False
+
+    @classmethod
+    def from_yaml(cls, raw_yaml: str | None) -> "PreflightConfig":
+        if not raw_yaml:
+            return cls()
+        data: dict[str, Any] = yaml.safe_load(raw_yaml) or {}
+        block_on = str(data.get("block_on", "high")).lower()
+        if block_on not in SEVERITY_RANK:
+            block_on = "high"
+        return cls(
+            monthly_budget=data.get("monthly_budget"),
+            cash_balance=data.get("cash_balance"),
+            monthly_burn=data.get("monthly_burn"),
+            block_on=block_on,  # type: ignore[arg-type]
+            approved=bool(data.get("approved", False)),
+        )
+
+
+def compute_runway(cost: CostEstimate, cfg: PreflightConfig) -> CostEstimate:
+    """Populate `runway_months_before` and `runway_months_after` when burn & cash are set."""
+    if not cfg.cash_balance or not cfg.monthly_burn or cfg.monthly_burn <= 0:
+        return cost
+
+    before = round(cfg.cash_balance / cfg.monthly_burn, 2)
+    after = round(cfg.cash_balance / (cfg.monthly_burn + cost.monthly_expected), 2)
+    return cost.model_copy(
+        update={
+            "runway_months_before": before,
+            "runway_months_after": after,
+        }
+    )
+
+
+def score_and_verdict(
+    findings: list[Finding],
+    cost: CostEstimate,
+    cfg: PreflightConfig | None = None,
+) -> tuple[Verdict, CostEstimate]:
+    """Compute risk score, runway impact, and deterministic block/allow verdict."""
+    cfg = cfg or PreflightConfig()
+    updated_cost = compute_runway(cost, cfg)
+
+    raw_score = sum(SEVERITY_WEIGHTS[f.severity] for f in findings)
+    risk_score = min(100, raw_score)
+
+    threshold = SEVERITY_RANK[cfg.block_on]
+    blocking_reasons = [f.id for f in findings if SEVERITY_RANK[f.severity] >= threshold]
+
+    over_budget = (
+        cfg.monthly_budget is not None and updated_cost.monthly_expected > cfg.monthly_budget
+    )
+    if over_budget:
+        blocking_reasons.append("budget-exceeded")
+
+    decision = "block" if (blocking_reasons and not cfg.approved) else "allow"
+    verdict = Verdict(decision=decision, risk_score=risk_score, reasons=blocking_reasons)
+    return verdict, updated_cost

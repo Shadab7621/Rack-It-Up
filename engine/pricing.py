@@ -1,0 +1,43 @@
+"""AWS public price list snapshot (USD -> INR) for deterministic cost estimation."""
+
+USD_TO_INR = 85.0
+HOURS_PER_MONTH = 730
+
+# Monthly or hourly snapshot rates in USD (standard on-demand us-east-1/ap-south-1 ballpark)
+EC2_HOURLY_USD: dict[str, float] = {
+    "t3.nano": 0.0052,
+    "t3.micro": 0.0104,
+    "t3.small": 0.0208,
+    "t3.medium": 0.0416,
+    "t3.large": 0.0832,
+    "t3.xlarge": 0.1664,
+    "m5.large": 0.096,
+    "m5.xlarge": 0.192,
+    "m5.2xlarge": 0.384,
+    "c5.large": 0.085,
+    "c5.xlarge": 0.17,
+    "r5.large": 0.126,
+    "r5.xlarge": 0.252,
+}
+
+RDS_HOURLY_USD: dict[str, float] = {
+    "db.t3.micro": 0.017,
+    "db.t3.small": 0.034,
+    "db.t3.medium": 0.068,
+    "db.t3.large": 0.136,
+    "db.m5.large": 0.171,
+    "db.m5.xlarge": 0.342,
+}
+
+NAT_GATEWAY_HOURLY_USD = 0.045
+NAT_GATEWAY_PER_GB_USD = 0.045
+ALB_HOURLY_USD = 0.0225
+EIP_IDLE_HOURLY_USD = 0.005
+EBS_GP2_PER_GB_USD = 0.10
+EBS_GP3_PER_GB_USD = 0.08
+CW_LOGS_INGEST_PER_GB_USD = 0.50
+
+
+def usd_to_inr(usd: float) -> float:
+    """Convert USD amount to INR rounded to nearest rupee."""
+    return round(usd * USD_TO_INR, 2)
