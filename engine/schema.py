@@ -54,6 +54,8 @@ class GraphData(BaseModel):
 
     nodes: list[GraphNode] = Field(default_factory=list)
     edges: list[GraphEdge] = Field(default_factory=list)
+    choke_points: list[str] = Field(default_factory=list)
+    blast_radius: int = 0
 
 
 class Finding(BaseModel):

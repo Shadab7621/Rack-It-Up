@@ -7,7 +7,7 @@ from typing import Any
 from engine.analyzers.attack_paths import analyze_attack_paths
 from engine.analyzers.cost_traps import analyze_cost_traps
 from engine.analyzers.secrets import analyze_secrets
-from engine.graph import build_graph, to_graph_data
+from engine.graph import build_graph, compute_choke_points, to_graph_data
 from engine.parser import parse_hcl, parse_plan
 from engine.schema import Finding, PRMetadata, ParsedResource, PreflightResult, RiskLevel
 from engine.scoring import PreflightConfig, SEVERITY_RANK, score_and_verdict
@@ -49,7 +49,10 @@ def analyze_resources(
     verdict, updated_cost = score_and_verdict(findings, cost, cfg)
 
     node_risks = _compute_node_risks(findings)
-    graph_data = to_graph_data(g, node_risks=node_risks)
+    choke_points, blast_radius = compute_choke_points(g, resources)
+    graph_data = to_graph_data(
+        g, node_risks=node_risks, choke_points=choke_points, blast_radius=blast_radius
+    )
 
     return PreflightResult(
         pr=pr or PRMetadata(),

@@ -197,7 +197,36 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
     return g
 
 
-def to_graph_data(g: nx.DiGraph, node_risks: dict[str, str] | None = None) -> GraphData:
+def compute_choke_points(
+    g: nx.DiGraph, resources: list[ParsedResource]
+) -> tuple[list[str], int]:
+    """Find minimal cut edges disconnecting `internet` from data stores and blast radius."""
+    if "internet" not in g:
+        return [], 0
+
+    blast_radius = len(nx.descendants(g, "internet"))
+    cut_edges: list[str] = []
+    seen: set[tuple[str, str]] = set()
+
+    for res in resources:
+        if res.type not in DATA_STORE_TYPES or res.address not in g:
+            continue
+        if not nx.has_path(g, "internet", res.address):
+            continue
+        for u, v in nx.minimum_edge_cut(g, "internet", res.address):
+            if (u, v) not in seen:
+                seen.add((u, v))
+                cut_edges.append(f"{u} -> {v}")
+
+    return cut_edges, blast_radius
+
+
+def to_graph_data(
+    g: nx.DiGraph,
+    node_risks: dict[str, str] | None = None,
+    choke_points: list[str] | None = None,
+    blast_radius: int = 0,
+) -> GraphData:
     """Serialize a networkx DiGraph into the Section 6 GraphData contract."""
     risks = node_risks or {}
     nodes = [
@@ -220,4 +249,9 @@ def to_graph_data(g: nx.DiGraph, node_risks: dict[str, str] | None = None) -> Gr
         )
         for u, v, data in g.edges(data=True)
     ]
-    return GraphData(nodes=nodes, edges=edges)
+    return GraphData(
+        nodes=nodes,
+        edges=edges,
+        choke_points=choke_points or [],
+        blast_radius=blast_radius,
+    )

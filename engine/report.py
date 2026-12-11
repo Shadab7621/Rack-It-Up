@@ -53,6 +53,13 @@ def render_pr_comment(result: PreflightResult, dashboard_url: str = "") -> str:
     if mermaid:
         lines.append("### Infrastructure & Attack-Path Graph")
         lines.append(mermaid)
+        if result.graph.choke_points or result.graph.blast_radius:
+            lines.append(
+                f"- **Blast Radius:** `{result.graph.blast_radius}` reachable resource(s) from internet"
+            )
+            if result.graph.choke_points:
+                cuts = ", ".join(f"`{c}`" for c in result.graph.choke_points)
+                lines.append(f"- **Minimum Cut-Edge Fix:** severing {cuts} breaks all attack paths")
         lines.append("")
 
     lines.append("### Cost & Runway Impact")
