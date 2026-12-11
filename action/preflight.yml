@@ -1,0 +1,47 @@
+name: Preflight Gatekeeper
+
+on:
+  pull_request:
+    paths:
+      - "**/*.tf"
+      - "preflight.yml"
+
+permissions:
+  contents: read
+  pull-requests: write
+  statuses: write
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform Plan (No Cloud Creds)
+        env:
+          AWS_ACCESS_KEY_ID: "dummy"
+          AWS_SECRET_ACCESS_KEY: "dummy"
+          AWS_DEFAULT_REGION: "ap-south-1"
+          AWS_EC2_METADATA_DISABLED: "true"
+        run: |
+          terraform init -backend=false -input=false
+          terraform plan -input=false -lock=false -out=plan.bin
+          terraform show -json plan.bin > plan.json
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run Preflight & Post PR Comment
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PREFLIGHT_API_URL: ${{ vars.PREFLIGHT_API_URL }}
+          PREFLIGHT_DASHBOARD_URL: ${{ vars.PREFLIGHT_DASHBOARD_URL }}
+        run: python action/post_pr_comment.py --plan plan.json
