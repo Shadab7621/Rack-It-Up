@@ -76,3 +76,35 @@ def analyze_hcl(
 ) -> PreflightResult:
     """Run the full deterministic pipeline on raw Terraform HCL (.tf) text."""
     return analyze_resources(parse_hcl(tf_text), pr=pr, config_yaml=config_yaml)
+
+
+def run_preflight(
+    plan_data: dict[str, Any] | None = None,
+    tf_text: str = "",
+    pr: PRMetadata | None = None,
+    config_yaml: str | None = None,
+    with_ai: bool = False,
+) -> PreflightResult:
+    """Single entrypoint for FastAPI: analyze plan/HCL, optionally explain + verify patch."""
+    if plan_data is not None:
+        result = analyze_plan(plan_data, pr=pr, config_yaml=config_yaml)
+    elif tf_text:
+        result = analyze_hcl(tf_text, pr=pr, config_yaml=config_yaml)
+    else:
+        raise ValueError("Either plan_data or tf_text must be provided.")
+
+    if not with_ai or not result.findings:
+        return result
+
+    from engine.explain import explain_findings
+    from engine.verifier import verify_tf_patch
+
+    ai_out = explain_findings(result.findings, tf_text=tf_text)
+    verification = None
+    if ai_out.patch_tf.strip():
+        try:
+            verification, _ = verify_tf_patch(result, ai_out.patch_tf, config_yaml=config_yaml)
+        except Exception:
+            verification = None
+
+    return result.model_copy(update={"ai": ai_out, "verification": verification})

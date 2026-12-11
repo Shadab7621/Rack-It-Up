@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from typing import Any
 
@@ -31,12 +32,18 @@ def _all_refs(res: ParsedResource, field: str | None = None) -> list[str]:
 
 
 def _parse_policy_doc(raw: Any) -> list[dict[str, Any]]:
-    """Parse an IAM policy JSON string or dict into a list of Statement dicts."""
+    """Parse an IAM policy JSON string, `${jsonencode(...)}`, or dict into Statements."""
     if isinstance(raw, str):
+        text = raw.strip()
+        if text.startswith("${jsonencode(") and text.endswith(")}"):
+            text = text[len("${jsonencode(") : -2].strip()
         try:
-            raw = json.loads(raw)
+            raw = json.loads(text)
         except json.JSONDecodeError:
-            return []
+            try:
+                raw = ast.literal_eval(text)
+            except (ValueError, SyntaxError):
+                return []
     if not isinstance(raw, dict):
         return []
     stmts = raw.get("Statement", [])
