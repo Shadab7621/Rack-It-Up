@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 from engine.pipeline import run_preflight
+from engine.report import render_pr_comment
 from engine.schema import PreflightResult
 
 
@@ -58,6 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--config", help="Optional path to preflight.yml", default=None)
     parser.add_argument("--ai", action="store_true", help="Run Gemini explanation + verifier")
     parser.add_argument("--json", action="store_true", dest="as_json", help="Print Section 6 JSON")
+    parser.add_argument("--markdown", action="store_true", help="Print GitHub PR Markdown report")
     parser.add_argument("--no-fail", action="store_true", help="Always exit 0 even when blocked")
     args = parser.parse_args(argv)
 
@@ -78,6 +80,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.as_json:
         print(result.model_dump_json(indent=2, by_alias=True))
+    elif args.markdown:
+        print(render_pr_comment(result))
     else:
         print(_format_summary(result))
 

@@ -84,8 +84,9 @@ def run_preflight(
     pr: PRMetadata | None = None,
     config_yaml: str | None = None,
     with_ai: bool = False,
+    max_fix_rounds: int = 2,
 ) -> PreflightResult:
-    """Single entrypoint for FastAPI: analyze plan/HCL, optionally explain + verify patch."""
+    """Single entrypoint for FastAPI: analyze plan/HCL, optionally explain + self-heal."""
     if plan_data is not None:
         result = analyze_plan(plan_data, pr=pr, config_yaml=config_yaml)
     elif tf_text:
@@ -99,12 +100,33 @@ def run_preflight(
     from engine.explain import explain_findings
     from engine.verifier import verify_tf_patch
 
-    ai_out = explain_findings(result.findings, tf_text=tf_text)
+    current_tf = tf_text
+    current_findings = result.findings
+    ai_out = explain_findings(current_findings, tf_text=current_tf)
+    first_explanation = ai_out.explanation
     verification = None
-    if ai_out.patch_tf.strip():
+
+    for round_idx in range(1 + max(0, max_fix_rounds)):
+        if not ai_out.patch_tf.strip():
+            break
         try:
-            verification, _ = verify_tf_patch(result, ai_out.patch_tf, config_yaml=config_yaml)
+            verification, after_res = verify_tf_patch(
+                result, ai_out.patch_tf, config_yaml=config_yaml
+            )
         except Exception:
-            verification = None
+            break
+
+        if verification.passed or round_idx >= max_fix_rounds:
+            break
+
+        # Self-heal: feed remaining findings and latest patch back into Gemini.
+        current_tf = ai_out.patch_tf
+        current_findings = after_res.findings
+        next_ai = explain_findings(current_findings, tf_text=current_tf)
+        if not next_ai.patch_tf.strip() or next_ai.patch_tf == current_tf:
+            break
+        ai_out = next_ai.model_copy(
+            update={"explanation": first_explanation or next_ai.explanation}
+        )
 
     return result.model_copy(update={"ai": ai_out, "verification": verification})
