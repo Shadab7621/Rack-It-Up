@@ -5,6 +5,8 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { Wordmark } from "@/components/Logo";
+import { Reveal } from "@/components/Reveal";
+import { motion } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CHAIN } from "@/components/hero/chain";
@@ -12,6 +14,15 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 
 gsap.registerPlugin(ScrollTrigger);
 const Scene = lazy(() => import("@/components/hero/AttackPathScene").then((m) => ({ default: m.AttackPathScene })));
+
+let lenisRef: Lenis | null = null;
+function goTo(e: React.MouseEvent, id: string) {
+  e.preventDefault();
+  const el = document.querySelector(id) as HTMLElement | null;
+  if (!el) return;
+  if (lenisRef) lenisRef.scrollTo(el, { offset: -56, duration: 1.2, easing: (t: number) => 1 - Math.pow(1 - t, 4) });
+  else el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
 
 function useHeroMode(): "scene" | "static" {
   const [mode] = useState<"scene" | "static">(() => {
@@ -73,7 +84,8 @@ export function Landing() {
 
   useEffect(() => {
     if (mode !== "scene") return;
-    const lenis = new Lenis({ lerp: 0.1 });
+    const lenis = new Lenis({ lerp: 0.085 });
+    lenisRef = lenis;
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (t: number) => lenis.raf(t * 1000);
     gsap.ticker.add(tick);
@@ -81,6 +93,7 @@ export function Landing() {
     return () => {
       gsap.ticker.remove(tick);
       lenis.destroy();
+      lenisRef = null;
     };
   }, [mode]);
 
@@ -108,10 +121,9 @@ export function Landing() {
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5">
           <Link to="/" aria-label="Obex home"><Wordmark /></Link>
           <nav className="hidden items-center gap-6 text-[14.5px] text-t2 md:flex">
-            <a href="#how" className="hover:text-ink">How it works</a>
-            <a href="#proof" className="hover:text-ink">Proof</a>
-            <a href="#compare" className="hover:text-ink">Compare</a>
-            <a href="#limits" className="hover:text-ink">Limits</a>
+            <a href="#how" onClick={(e) => goTo(e, "#how")} className="nav-link">How it works</a>
+            <a href="#proof" onClick={(e) => goTo(e, "#proof")} className="nav-link">Proof</a>
+            <a href="#compare" onClick={(e) => goTo(e, "#compare")} className="nav-link">Compare</a>
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
@@ -122,10 +134,13 @@ export function Landing() {
 
       <section ref={hero} className="relative overflow-hidden border-b border-line" aria-labelledby="hero-title">
         <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-6xl items-center gap-8 px-5 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-          <div className="rise">
-            <Badge className="mb-5">Rack It Up 2026 · Developer tools</Badge>
+          <div>
+            <Badge className="mb-5">Terraform pull request gatekeeper</Badge>
             <h1 id="hero-title" className="text-[40px] font-semibold leading-[1.05] tracking-tight text-ink sm:text-[56px] lg:text-[64px]">
-              Stop the breach before the merge.
+              {["Stop", "the", "breach", "before", "the"].map((w, i) => (
+                <motion.span key={i} className="mr-[0.25em] inline-block" initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.1 + i * 0.07, ease: [0.2, 0, 0, 1] }}>{w}</motion.span>
+              ))}
+              <motion.span className="sheen inline-block" initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.5, ease: [0.2, 0, 0, 1] }}>merge.</motion.span>
             </h1>
             <p className="mt-5 max-w-md text-[16px] leading-relaxed text-t2">
               Obex reads the Terraform in your pull request, traces how an attacker would reach your data, and blocks the merge until a fix is verified. No cloud credentials.
@@ -162,37 +177,39 @@ export function Landing() {
       </section>
 
       <section id="how" className="mx-auto max-w-6xl px-5 py-24">
-        <h2 className="max-w-xl text-[32px] font-semibold leading-tight tracking-tight">Four steps, one blocking check on the PR.</h2>
+        <Reveal><h2 className="max-w-xl text-[36px] font-semibold leading-tight tracking-tight">Four steps, one blocking check on the PR.</h2></Reveal>
         <div className="mt-10 grid gap-px overflow-hidden rounded-card border border-line bg-line md:grid-cols-4">
-          {STEPS.map(([n, t, d]) => (
-            <div key={n} className="bg-surface p-5">
-              <div className="mono text-[13px] text-t3">{n}</div>
-              <h3 className="mt-3 text-[15px] font-medium">{t}</h3>
-              <p className="mt-2 text-[14.5px] leading-relaxed text-t2">{d}</p>
-            </div>
+          {STEPS.map(([n, t, d], i) => (
+            <motion.div key={n} className="group bg-surface p-6 transition-colors duration-200 hover:bg-sunk" initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.6, delay: i * 0.1, ease: [0.2, 0, 0, 1] }}>
+              <div className="mono text-[13px] text-t3 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-ink">{n}</div>
+              <h3 className="mt-3 text-[17px] font-semibold">{t}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-t2">{d}</p>
+            </motion.div>
           ))}
         </div>
       </section>
 
       <section id="proof" className="border-y border-line bg-surface">
         <div className="mx-auto max-w-6xl px-5 py-24">
-          <h2 className="max-w-xl text-[32px] font-semibold leading-tight tracking-tight">Three pull requests, three different ways to get hurt.</h2>
+          <Reveal><h2 className="max-w-xl text-[36px] font-semibold leading-tight tracking-tight">Three pull requests, three different ways to get hurt.</h2></Reveal>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
-            {DEMOS.map((d) => (
-              <Link key={d.id} to={`/try?demo=${d.id}`} className="group flex flex-col rounded-card border border-line bg-canvas p-5 transition-colors duration-150 hover:border-ink/30">
+            {DEMOS.map((d, i) => (
+              <Reveal key={d.id} i={i} className="flex">
+              <Link to={`/try?demo=${d.id}`} className="group flex w-full flex-col rounded-card border border-line bg-canvas p-6 transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-ink/30">
                 <h3 className="text-[15px] font-medium">{d.title}</h3>
                 <p className="mt-2 flex-1 text-[14.5px] leading-relaxed text-t2">{d.note}</p>
                 <div className="mono mt-5 text-[13px] text-good tnum">{d.stat}</div>
-                <div className="mt-3 inline-flex items-center gap-1 text-[14.5px] text-t2 group-hover:text-ink">Run it <ArrowRight size={14} /></div>
+                <div className="mt-3 inline-flex items-center gap-1 text-[14.5px] text-t2 group-hover:text-ink">Run it <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" /></div>
               </Link>
+              </Reveal>
             ))}
           </div>
         </div>
       </section>
 
       <section id="compare" className="mx-auto max-w-6xl px-5 py-24">
-        <h2 className="max-w-xl text-[32px] font-semibold leading-tight tracking-tight">Where it sits next to the tools you know.</h2>
-        <div className="mt-10 overflow-x-auto rounded-card border border-line bg-surface">
+        <Reveal><h2 className="max-w-xl text-[36px] font-semibold leading-tight tracking-tight">Where it sits next to the tools you know.</h2></Reveal>
+        <Reveal className="mt-10"><div className="overflow-x-auto rounded-card border border-line bg-surface">
           <table className="w-full min-w-[640px] text-left text-[14.5px]">
             <thead>
               <tr className="border-b border-line text-t3">
@@ -205,7 +222,7 @@ export function Landing() {
             </thead>
             <tbody>
               {ROWS.map((r) => (
-                <tr key={r[0]} className="border-b border-line last:border-0">
+                <tr key={r[0]} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-sunk">
                   <td className="px-4 py-3 text-t2">{r[0]}</td>
                   {r.slice(1).map((c, i) => (
                     <td key={i} className={`px-4 py-3 ${i === 3 ? "font-medium text-ink" : "text-t2"}`}>
@@ -219,26 +236,14 @@ export function Landing() {
               ))}
             </tbody>
           </table>
-        </div>
+        </div></Reveal>
         <p className="mt-3 text-[13px] text-t3">Summarised from each tool's public documentation. Our own side-by-side benchmark on the three demo PRs is in progress.</p>
-      </section>
-
-      <section id="limits" className="border-t border-line bg-surface">
-        <div className="mx-auto grid max-w-6xl gap-8 px-5 py-20 md:grid-cols-[1fr_1.2fr]">
-          <h2 className="text-[32px] font-semibold leading-tight tracking-tight">What it does not claim.</h2>
-          <ul className="space-y-3 text-[15px] leading-relaxed text-t2">
-            <li>Terraform on AWS only, about fifteen resource types.</li>
-            <li>IAM is a model, not a proof: wildcard and service-level matching, not full policy evaluation.</li>
-            <li>Prices are a snapshot with a stated range and stated traffic assumptions.</li>
-            <li>The AI never decides. It explains and drafts; the rules engine blocks, and re-checks every patch.</li>
-          </ul>
-        </div>
       </section>
 
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-[14.5px] text-t3">
           <Wordmark className="text-ink" />
-          <span>Built for Rack It Up 2026</span>
+          <span>Stop risky Terraform before it merges.</span>
           <Link to="/overview" className="text-t2 hover:text-ink">Open dashboard</Link>
         </div>
       </footer>

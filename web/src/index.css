@@ -49,7 +49,7 @@
   --radius-card: 10px;
 }
 
-html { background: var(--canvas); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+html { scroll-behavior: smooth; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
 body { margin: 0; font-size: 15px; line-height: 1.55; letter-spacing: -0.003em; }
 h1, h2, h3 { letter-spacing: -0.02em; }
 *, *::before, *::after { box-sizing: border-box; border-color: var(--line); }
@@ -100,3 +100,17 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after {
 .react-flow__edge-path { transition: stroke 300ms var(--ease), stroke-width 300ms var(--ease); }
 .react-flow__node { transition: opacity 200ms var(--ease); }
 @keyframes spin-in { from { opacity: 0; transform: rotate(-70deg) scale(0.6); } to { opacity: 1; transform: none; } }
+
+html.lenis, html.lenis body { scroll-behavior: auto; height: auto; }
+.nav-link { position: relative; padding: 4px 0; transition: color 150ms var(--ease); }
+.nav-link:hover { color: var(--ink); }
+.nav-link::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1.5px; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform 240ms var(--ease); }
+.nav-link:hover::after { transform: scaleX(1); }
+/* React Flow controls follow the theme */
+.react-flow { --xy-controls-button-background-color-default: var(--surface); --xy-controls-button-background-color-hover-default: var(--sunk); --xy-controls-button-color-default: var(--t2); --xy-controls-button-color-hover-default: var(--ink); --xy-controls-button-border-color-default: var(--line); --xy-background-color-default: transparent; }
+.react-flow__controls-button { background: var(--surface) !important; color: var(--t2) !important; border-color: var(--line) !important; transition: background-color 150ms var(--ease), color 150ms var(--ease), transform 150ms var(--ease); }
+.react-flow__controls-button:hover { background: var(--sunk) !important; color: var(--ink) !important; }
+.react-flow__controls-button:active { transform: scale(0.92); }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes sheen { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.sheen { background: linear-gradient(100deg, var(--ink) 40%, var(--bad) 50%, var(--ink) 60%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 6s linear infinite; }

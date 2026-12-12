@@ -73,7 +73,6 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
     scene.add(pulse);
 
     const c = { neutral: new THREE.Color(), bad: new THREE.Color(), good: new THREE.Color(), ink: new THREE.Color(), tmp: new THREE.Color() };
-    let last = -1;
     let w = 0;
     let h = 0;
 
@@ -88,11 +87,9 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
       cam.top = s * 0.62;
       cam.bottom = -s * 0.62;
       cam.updateProjectionMatrix();
-      last = -1;
     };
 
-    const draw = () => {
-      const t = progress.current;
+    const draw = (t: number, time: number) => {
       c.neutral.set(css("--sunk")).lerp(new THREE.Color(css("--line")), 0.6);
       c.bad.set(css("--bad"));
       c.good.set(css("--good"));
@@ -110,12 +107,14 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
       edgeMats.forEach((m) => m.color.copy(c.neutral).lerp(c.bad, risk).lerp(c.good, fix));
 
       // attacker pulse travels internet -> database, then stops at the gate
+      const idle = t < 0.1; // before the scroll starts, the attacker keeps probing on a loop
       const travel = seg(t, 0.1, 0.4);
       const stop = (gateX - xs[0]) / (xs[4] - xs[0]) - 0.05;
       const u = t < 0.4 ? travel : 1 + (stop - 1) * seg(t, 0.4, 0.55);
-      pulse.position.set(xs[0] + u * (xs[4] - xs[0]), 0.16, 0);
+      const uu = idle ? (time * 0.28) % 1 : u;
+      pulse.position.set(xs[0] + uu * (xs[4] - xs[0]), 0.16 + Math.sin(uu * Math.PI) * 0.08, 0);
       pulseMat.color.copy(c.bad);
-      pulse.visible = t > 0.1 && t < 0.62;
+      pulse.visible = idle || (t > 0.1 && t < 0.62);
       pulse.scale.setScalar(1 - seg(t, 0.55, 0.62) * 0.6);
 
       const drop = seg(t, 0.4, 0.58);
@@ -123,6 +122,7 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
       gateMat.color.copy(c.ink);
       gate.visible = t > 0.38;
 
+      nodes.forEach((n, i) => { n.position.y = heights[i] / 2 + Math.sin(time * 1.2 + i * 0.9) * 0.035 * (1 - seg(t, 0.3, 0.5)); });
       renderer.render(scene, cam);
 
       // labels follow their node on screen
@@ -137,15 +137,15 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
     resize();
     const ro = new ResizeObserver(resize);
     ro.observe(el);
-    const mo = new MutationObserver(() => (last = -1));
-    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
     let raf = 0;
+    let cur = progress.current;
+    const t0 = performance.now();
     const loop = () => {
-      if (progress.current !== last) {
-        last = progress.current;
-        draw();
-      }
+      // ease toward the scroll value so the scene glides instead of stepping
+      cur += (progress.current - cur) * 0.1;
+      if (Math.abs(progress.current - cur) < 0.0004) cur = progress.current;
+      draw(cur, (performance.now() - t0) / 1000);
       raf = requestAnimationFrame(loop);
     };
     loop();
@@ -153,7 +153,6 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
-      mo.disconnect();
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
         m.geometry?.dispose();
@@ -168,8 +167,7 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
     <div ref={host} className="relative h-full w-full" role="img" aria-label="Attack path from the internet to the database, cut by a gate and verified">
       {CHAIN.map((n, i) => (
         <div key={n.id} ref={(r) => { labels.current[i] = r; }} className="pointer-events-none absolute left-0 top-0 whitespace-nowrap text-center will-change-transform">
-          <div className="mono text-[11px] font-medium text-ink">{n.label}</div>
-          <div className="mono text-[10px] text-t3">{n.sub}</div>
+          <div className="text-[14px] font-medium text-ink">{n.label}</div>
         </div>
       ))}
     </div>
