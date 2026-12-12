@@ -26,7 +26,12 @@ const NAV = [
 
 function Shell() {
   const [online, setOnline] = useState<boolean | null>(null);
-  useEffect(() => { checkHealth().then(setOnline); }, []);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 2500);
+    checkHealth().then((ok) => { clearTimeout(t); setSlow(false); setOnline(ok); });
+    return () => clearTimeout(t);
+  }, []);
   const { pathname } = useLocation();
   return (
     <div className="min-h-screen bg-canvas md:grid md:grid-cols-[72px_1fr]">
@@ -49,6 +54,7 @@ function Shell() {
       </aside>
       <div className="min-w-0">
         <div className="flex h-14 items-center justify-end gap-3 px-5 md:px-10">
+          {online === null && slow && <span className="flex items-center gap-1.5 text-[13px] text-t2" role="status"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500" />Waking the server, up to 30 s on the free tier</span>}
           {online === false && <span className="flex items-center gap-1.5 text-[13px] text-bad" title={`No answer from ${getApiBase()}`}><span className="h-1.5 w-1.5 rounded-full bg-bad" />API offline</span>}
           <ThemeToggle />
         </div>

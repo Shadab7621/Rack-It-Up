@@ -1,4 +1,4 @@
-"""Preflight MCP server exposing Terraform analysis and fix verification to AI agents."""
+"""Obex MCP server exposing Terraform analysis and fix verification to AI agents."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from engine.pipeline import analyze_hcl, run_preflight
 from engine.verifier import verify_tf_patch
 
-mcp = MCPServer("preflight")
+mcp = MCPServer("obex")
 
 
 @mcp.tool()

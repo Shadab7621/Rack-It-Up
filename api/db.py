@@ -1,4 +1,4 @@
-"""SQLAlchemy persistence for Preflight analysis runs (Postgres on Render, SQLite locally)."""
+"""SQLAlchemy persistence for Obex analysis runs (Postgres on Render, SQLite locally)."""
 
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ class Base(DeclarativeBase):
 
 
 class RunRecord(Base):
-    """Persisted Preflight PR analysis run."""
+    """Persisted Obex PR analysis run."""
 
     __tablename__ = "runs"
 
@@ -215,7 +215,7 @@ def save_run(
 
 
 def list_runs(limit: int = 50) -> list[dict[str, Any]]:
-    """Return recent Preflight runs ordered newest first."""
+    """Return recent Obex runs ordered newest first."""
     with get_session() as session:
         stmt = select(RunRecord).order_by(desc(RunRecord.created_at)).limit(limit)
         records = session.scalars(stmt).all()

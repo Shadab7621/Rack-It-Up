@@ -32,3 +32,7 @@ Thumbs.db
 *.db
 *.sqlite
 *.sqlite3
+
+# local artifacts
+*.pptx
+*.bak

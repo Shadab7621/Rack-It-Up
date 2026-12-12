@@ -2,25 +2,49 @@ import type { DemoScenario, PreflightResult, RunSummary } from "./types";
 
 const API_BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, "") || "http://localhost:8000";
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// The free Render API sleeps when idle and can take ~30-50 s to wake. GET requests
+// retry on network errors and 502/503/504 so the first visit shows data, not an error.
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers || {}),
-    },
-    ...init,
-  });
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`;
+  const isGet = !init?.method || init.method === "GET";
+  const attempts = isGet ? 8 : 1;
+  let lastErr: Error = new Error("Request failed");
+  for (let i = 0; i < attempts; i++) {
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
-    } catch {
-      // ignore JSON parse error on error response
+      const res = await fetch(`${API_BASE}${path}`, {
+        headers: {
+          "Content-Type": "application/json",
+          ...(init?.headers || {}),
+        },
+        ...init,
+      });
+      if (!res.ok) {
+        if (isGet && [502, 503, 504].includes(res.status) && i < attempts - 1) {
+          await sleep(4000);
+          continue;
+        }
+        let detail = `HTTP ${res.status}`;
+        try {
+          const body = (await res.json()) as { detail?: string };
+          if (body.detail) detail = body.detail;
+        } catch {
+          // ignore JSON parse error on error response
+        }
+        throw new Error(detail);
+      }
+      return (await res.json()) as T;
+    } catch (e) {
+      lastErr = e instanceof Error ? e : new Error(String(e));
+      const network = lastErr instanceof TypeError;
+      if (isGet && network && i < attempts - 1) {
+        await sleep(4000);
+        continue;
+      }
+      throw lastErr;
     }
-    throw new Error(detail);
   }
-  return (await res.json()) as T;
+  throw lastErr;
 }
 
 export function getApiBase(): string {
