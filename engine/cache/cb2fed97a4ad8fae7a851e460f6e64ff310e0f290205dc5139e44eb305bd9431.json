@@ -1,0 +1,4 @@
+{
+  "explanation": "Removed the hard-coded password from the database, restricted SSH access to the API security group from the entire internet, made the database private, changed the S3 bucket ACL to private, and enabled storage encryption for the database.",
+  "patch_tf": "resource \"aws_security_group\" \"api\" {\n  name = \"api-sg\"\n  ingress {\n    from_port   = 22\n    to_port     = 22\n    protocol    = \"tcp\"\n    cidr_blocks = [\"10.0.0.0/16\"]\n  }\n}\n\nresource \"aws_db_instance\" \"app\" {\n  identifier          = \"app-db\"\n  engine              = \"postgres\"\n  instance_class      = \"db.t3.micro\"\n  username            = \"postgres\"\n  password            = var.db_password\n  publicly_accessible = false\n  storage_encrypted   = true\n}\n\nresource \"aws_s3_bucket\" \"uploads\" {\n  bucket = \"startup-user-uploads-prod\"\n  acl    = \"private\"\n}"
+}

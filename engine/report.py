@@ -102,6 +102,10 @@ def render_pr_comment(result: PreflightResult, dashboard_url: str = "") -> str:
             f"**Verification:** `{status}` — **{v.findings_before} -> {v.findings_after} findings** "
             f"(Cost delta: `{v.cost_delta_monthly:+,.0f} {result.cost.currency}/mo`)"
         )
+        if v.resources_removed:
+            lines.append(f"**Rejected:** the patch deleted resources instead of fixing them: `{', '.join(v.resources_removed)}`")
+        elif v.resources_before:
+            lines.append(f"**Resources preserved:** `{v.resources_after}/{v.resources_before}`")
         lines.append("")
 
     if result.ai and result.ai.patch_tf.strip():

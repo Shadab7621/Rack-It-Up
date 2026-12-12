@@ -36,6 +36,7 @@ export interface Finding {
   resources: string[];
   path: string[];
   why: string;
+  exploitability?: number;
 }
 
 export interface CostEstimate {
@@ -64,6 +65,9 @@ export interface VerificationResult {
   findings_after: number;
   cost_delta_monthly: number;
   passed: boolean;
+  resources_before?: number;
+  resources_after?: number;
+  resources_removed?: string[];
 }
 
 export interface PreflightResult {

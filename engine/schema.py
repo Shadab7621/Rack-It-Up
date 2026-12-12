@@ -67,6 +67,7 @@ class Finding(BaseModel):
     resources: list[str] = Field(default_factory=list)
     path: list[str] = Field(default_factory=list)
     why: str
+    exploitability: int = 0  # attack-path rank from the graph analyzer; 0 = not a path finding
 
 
 class CostEstimate(BaseModel):
@@ -103,6 +104,9 @@ class VerificationResult(BaseModel):
     findings_after: int = 0
     cost_delta_monthly: float = 0.0
     passed: bool = False
+    resources_before: int = 0
+    resources_after: int = 0
+    resources_removed: list[str] = Field(default_factory=list)  # patch deleted these (not allowed)
 
 
 class PreflightResult(BaseModel):

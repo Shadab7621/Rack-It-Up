@@ -46,17 +46,21 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
     high_usd = 0.0
 
     used_eips = _referenced_eips(resources)
+    has_vpc_endpoint = any(r.type == "aws_vpc_endpoint" for r in resources)
 
     for res in resources:
         attrs = res.attributes
 
         if res.type == "aws_nat_gateway":
             base = NAT_GATEWAY_HOURLY_USD * HOURS_PER_MONTH
-            low_gb, exp_gb, high_gb = 50, 500, 2000
+            low_gb, exp_gb, high_gb = (10, 100, 400) if has_vpc_endpoint else (50, 500, 2000)
             low_usd += base + low_gb * NAT_GATEWAY_PER_GB_USD
             exp_usd += base + exp_gb * NAT_GATEWAY_PER_GB_USD
             high_usd += base + high_gb * NAT_GATEWAY_PER_GB_USD
             assumptions.append(f"NAT Gateway ({res.address}): {low_gb}/{exp_gb}/{high_gb} GB/month traffic")
+            if has_vpc_endpoint:
+                assumptions.append("VPC endpoint present: S3/DynamoDB traffic assumed to bypass NAT (~80% less NAT data)")
+                continue
             findings.append(
                 Finding(
                     id="",
