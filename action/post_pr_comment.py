@@ -38,10 +38,10 @@ def _github_request(
 
 
 def collect_tf_text(root: Path) -> str:
-    """Concatenate the repo's .tf files (provider config excluded) so the API can verify a fix."""
+    """Concatenate the root module's .tf files (provider config excluded) so the API can verify a fix."""
     parts = []
-    for path in sorted(root.rglob("*.tf")):
-        if ".terraform" in path.parts or path.name.startswith("provider"):
+    for path in sorted(root.glob("*.tf")):
+        if path.name.startswith("provider"):
             continue
         parts.append(path.read_text(encoding="utf-8"))
     return "\n".join(parts)
