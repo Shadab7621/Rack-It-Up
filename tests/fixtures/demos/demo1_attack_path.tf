@@ -13,10 +13,12 @@ resource "aws_lb" "web" {
   internal           = false
   load_balancer_type = "application"
   security_groups    = [aws_security_group.web.id]
+  subnets            = ["subnet-0a1b2c3d4e5f60001", "subnet-0a1b2c3d4e5f60002"]
 }
 
 resource "aws_lb_target_group" "app" {
   name     = "app-tg"
+  vpc_id   = "vpc-0a1b2c3d4e5f60001"
   port     = 8080
   protocol = "HTTP"
 }
@@ -39,6 +41,14 @@ resource "aws_lb_target_group_attachment" "app" {
 
 resource "aws_iam_role" "app" {
   name = "app-role"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Action    = "sts:AssumeRole"
+      Principal = { Service = "ec2.amazonaws.com" }
+    }]
+  })
 }
 
 resource "aws_iam_role_policy" "admin" {
