@@ -37,9 +37,9 @@
 - **Frontend (`web/`):** React + Vite + TypeScript + `@xyflow/react` (`OverviewPage.tsx`, `RunDetailPage.tsx`, `InfraNode.tsx`, `graphLayout.ts`, `types.ts`, `api.ts`).
 - **Deploy Config:** `render.yaml` Blueprint for Render Web Service + Postgres + Static/Web Frontend.
 
-### Verification Status (Last Run: 12 Dec 2026 00:15 IST)
-- **Python Test Suite:** `.\.venv\Scripts\python.exe -m pytest -v` -> **`33 passed in 23.41s`** (covers all analyzers, parser, graph, scoring, verifier, explain, CLI, MCP, action, and API).
-- **Frontend Build:** `cd web && npm ci && npm run build` -> **`tsc -b && vite build` passed in 9.53s** (`dist/` built cleanly).
+### Verification Status (Last Run: 12 Dec 2026 12:55 IST)
+- **Python Test Suite:** `.venv\Scripts\python.exe -m pytest -q` -> **`33 passed`** (covers all analyzers, parser, graph, scoring, verifier, explain, CLI, MCP, action, and API).
+- **Frontend Build:** `cd web; npm run build` -> **`tsc -b && vite build` passed** (`dist/` built cleanly).
 
 ---
 
@@ -63,3 +63,4 @@
 - `11 Dec 2026`: Initialized repo, `README.md`, `engine/` deterministic core + analyzers + verifier + Gemini `explain.py` + `cli.py` + `report.py` + `mcp_server.py` + `action/` + `docs/architecture.svg`.
 - `11 Dec 2026 (22:52 IST)`: Merged PR #1 (`feature/new-changes`, `9aaa5f2`) adding `api/`, `web/`, `render.yaml`, and `tests/test_api.py`.
 - `12 Dec 2026 (00:15 IST)`: Enabled GitHub branch protection on `main` (PR + 1 approval required); verified `33/33` pytest and `web/` Vite build locally; added `progress.md`.
+- `12 Dec 2026 (12:55 IST)`: Pushed `fix/demo1-and-ui-polish` (Person B): fixed UI audit items #2–#6 (edge label spacing/z-index, node badge overflow, MiniMap visibility/placement, 375px mobile PR cards, bento grid alignment), added dedicated full-bleed Hero + Services + Competitive Comparison + Interactive Proof Loop (`/`) with `/overview` redirect, Lenis smooth scroll, route transitions, and fluid tile spring dynamics (`33/33` pytest + `vite build` passing). Remaining for Person A/joint: Bug #1 (`engine/graph.py` read-only RDS action handling) + Render deploy + `preflight-demo`.

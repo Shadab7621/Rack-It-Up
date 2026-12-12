@@ -43,18 +43,34 @@ export function InfraNode({ data }: NodeProps) {
     <div className={`infra-node ${riskClass} ${selectedClass}`}>
       <Handle type="target" position={Position.Left} style={{ background: "#94a3b8", width: 8, height: 8 }} />
       <div className="infra-node-top">
-        <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
-          <ResourceIcon resourceType={nodeData.resourceType} verifiedSafe={nodeData.verifiedSafe} />
-          <span className="infra-node-type">{nodeData.resourceType.replace("aws_", "")}</span>
+        <span
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "0.35rem",
+            minWidth: 0,
+            flex: 1,
+            overflow: "hidden",
+          }}
+        >
+          <span style={{ flexShrink: 0, display: "inline-flex" }}>
+            <ResourceIcon resourceType={nodeData.resourceType} verifiedSafe={nodeData.verifiedSafe} />
+          </span>
+          <span className="infra-node-type" title={nodeData.resourceType}>
+            {nodeData.resourceType.replace("aws_", "")}
+          </span>
         </span>
         {nodeData.verifiedSafe ? (
-          <span className="badge badge-verified" style={{ padding: "0.1rem 0.42rem", fontSize: "0.62rem" }}>
+          <span
+            className="badge badge-verified"
+            style={{ padding: "0.1rem 0.42rem", fontSize: "0.62rem", flexShrink: 0 }}
+          >
             safe
           </span>
         ) : nodeData.risk !== "none" ? (
           <span
             className={`badge badge-${nodeData.risk}`}
-            style={{ padding: "0.1rem 0.42rem", fontSize: "0.62rem" }}
+            style={{ padding: "0.1rem 0.42rem", fontSize: "0.62rem", flexShrink: 0 }}
           >
             {nodeData.risk}
           </span>

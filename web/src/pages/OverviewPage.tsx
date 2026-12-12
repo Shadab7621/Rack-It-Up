@@ -298,7 +298,7 @@ export function OverviewPage() {
       )}
 
       {/* Zentra-style Overview Header */}
-      <div className="page-header-row">
+      <div className="page-header-row" id="overview" style={{ scrollMarginTop: "88px" }}>
         <div className="page-title-group">
           <h1 className="page-title">Overview</h1>
           <span className="link-chip" title="Deterministic Terraform Gatekeeper">
@@ -788,91 +788,145 @@ export function OverviewPage() {
             </p>
           </div>
         ) : (
-          <div className="table-wrap">
-            <table className="runs-table">
-              <thead>
-                <tr>
-                  <th>Pull Request</th>
-                  <th>Verdict</th>
-                  <th>Risk Score</th>
-                  <th>Findings</th>
-                  <th>Blast Radius</th>
-                  <th>Est. Monthly Cost</th>
-                  <th>Runway</th>
-                  <th>Verified Fix</th>
-                  <th></th>
-                </tr>
-              </thead>
-              <tbody>
-                {runs.map((run) => {
-                  const scoreColor =
-                    run.verdict.risk_score >= 60
-                      ? "#ef4444"
-                      : run.verdict.risk_score >= 25
-                        ? "#f59e0b"
-                        : "#10b981";
-                  return (
-                    <tr key={run.run_id}>
-                      <td>
-                        <div style={{ fontWeight: 600 }}>
-                          {run.pr.repo} <span className="mono">#{run.pr.number}</span>
-                        </div>
-                        <div className="mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                          {run.pr.sha.slice(0, 8)} · {run.run_id.slice(0, 8)}
-                        </div>
-                      </td>
-                      <td>
-                        <span className={`badge badge-${run.verdict.decision}`}>
-                          {run.verdict.decision === "block" ? "BLOCKED" : "ALLOWED"}
-                        </span>
-                      </td>
-                      <td>
-                        <span className="score-bar-track">
-                          <span
-                            className="score-bar-fill"
-                            style={{ width: `${run.verdict.risk_score}%`, background: scoreColor }}
-                          />
-                        </span>
-                        <span className="mono" style={{ fontSize: "0.78rem" }}>
-                          {run.verdict.risk_score}
-                        </span>
-                      </td>
-                      <td className="mono">{run.findings_count}</td>
-                      <td className="mono">{run.blast_radius} nodes</td>
-                      <td className="mono">
-                        ₹{Math.round(run.cost.monthly_expected).toLocaleString("en-IN")}/mo
-                      </td>
-                      <td className="mono" style={{ fontSize: "0.78rem" }}>
-                        {run.cost.runway_months_before !== null && run.cost.runway_months_after !== null
-                          ? `${run.cost.runway_months_before} → ${run.cost.runway_months_after} mo`
-                          : "—"}
-                      </td>
-                      <td>
-                        {run.verification ? (
-                          run.verification.passed ? (
-                            <span className="badge badge-verified">
-                              <CheckCircle2 size={11} /> 0 risks
-                            </span>
+          <>
+            <div className="table-wrap">
+              <table className="runs-table">
+                <thead>
+                  <tr>
+                    <th>Pull Request</th>
+                    <th>Verdict</th>
+                    <th>Risk Score</th>
+                    <th>Findings</th>
+                    <th>Blast Radius</th>
+                    <th>Est. Monthly Cost</th>
+                    <th>Runway</th>
+                    <th>Verified Fix</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {runs.map((run) => {
+                    const scoreColor =
+                      run.verdict.risk_score >= 60
+                        ? "#ef4444"
+                        : run.verdict.risk_score >= 25
+                          ? "#f59e0b"
+                          : "#10b981";
+                    return (
+                      <tr key={run.run_id}>
+                        <td>
+                          <div style={{ fontWeight: 600 }}>
+                            {run.pr.repo} <span className="mono">#{run.pr.number}</span>
+                          </div>
+                          <div className="mono" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                            {run.pr.sha.slice(0, 8)} · {run.run_id.slice(0, 8)}
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`badge badge-${run.verdict.decision}`}>
+                            {run.verdict.decision === "block" ? "BLOCKED" : "ALLOWED"}
+                          </span>
+                        </td>
+                        <td>
+                          <span className="score-bar-track">
+                            <span
+                              className="score-bar-fill"
+                              style={{ width: `${run.verdict.risk_score}%`, background: scoreColor }}
+                            />
+                          </span>
+                          <span className="mono" style={{ fontSize: "0.78rem" }}>
+                            {run.verdict.risk_score}
+                          </span>
+                        </td>
+                        <td className="mono">{run.findings_count}</td>
+                        <td className="mono">{run.blast_radius} nodes</td>
+                        <td className="mono">
+                          ₹{Math.round(run.cost.monthly_expected).toLocaleString("en-IN")}/mo
+                        </td>
+                        <td className="mono" style={{ fontSize: "0.78rem" }}>
+                          {run.cost.runway_months_before !== null && run.cost.runway_months_after !== null
+                            ? `${run.cost.runway_months_before} → ${run.cost.runway_months_after} mo`
+                            : "—"}
+                        </td>
+                        <td>
+                          {run.verification ? (
+                            run.verification.passed ? (
+                              <span className="badge badge-verified">
+                                <CheckCircle2 size={11} /> 0 risks
+                              </span>
+                            ) : (
+                              <span className="badge badge-partial">
+                                {run.verification.findings_before} → {run.verification.findings_after}
+                              </span>
+                            )
                           ) : (
-                            <span className="badge badge-partial">
-                              {run.verification.findings_before} → {run.verification.findings_after}
-                            </span>
-                          )
-                        ) : (
-                          <span style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>—</span>
-                        )}
-                      </td>
-                      <td style={{ textAlign: "right" }}>
-                        <Link className="btn btn-sm" to={`/runs/${run.run_id}`}>
-                          Graph <ArrowRight size={13} />
-                        </Link>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                            <span style={{ color: "var(--text-muted)", fontSize: "0.78rem" }}>—</span>
+                          )}
+                        </td>
+                        <td style={{ textAlign: "right" }}>
+                          <Link className="btn btn-sm" to={`/runs/${run.run_id}`}>
+                            Graph <ArrowRight size={13} />
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="runs-mobile-list">
+              {runs.map((run) => (
+                <div key={run.run_id} className="run-mobile-card">
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 600, fontSize: "0.9rem" }}>
+                        {run.pr.repo} <span className="mono">#{run.pr.number}</span>
+                      </div>
+                      <div className="mono" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                        {run.pr.sha.slice(0, 8)} · {run.run_id.slice(0, 8)}
+                      </div>
+                    </div>
+                    <span className={`badge badge-${run.verdict.decision}`}>
+                      {run.verdict.decision === "block" ? "BLOCKED" : "ALLOWED"}
+                    </span>
+                  </div>
+
+                  <div className="run-mobile-grid">
+                    <div className="run-mobile-kv">
+                      <span className="run-mobile-k">Risk Score</span>
+                      <span className="mono" style={{ fontWeight: 600 }}>{run.verdict.risk_score}/100</span>
+                    </div>
+                    <div className="run-mobile-kv">
+                      <span className="run-mobile-k">Findings</span>
+                      <span className="mono" style={{ fontWeight: 600 }}>{run.findings_count} ({run.blast_radius} nodes)</span>
+                    </div>
+                    <div className="run-mobile-kv">
+                      <span className="run-mobile-k">Est. Cost</span>
+                      <span className="mono" style={{ fontWeight: 600 }}>
+                        ₹{Math.round(run.cost.monthly_expected).toLocaleString("en-IN")}/mo
+                      </span>
+                    </div>
+                    <div className="run-mobile-kv">
+                      <span className="run-mobile-k">Runway / Fix</span>
+                      <span className="mono" style={{ fontWeight: 600 }}>
+                        {run.cost.runway_months_before !== null && run.cost.runway_months_after !== null
+                          ? `${run.cost.runway_months_before}→${run.cost.runway_months_after}m`
+                          : "—"}
+                        {run.verification
+                          ? ` · ${run.verification.findings_before}→${run.verification.findings_after}`
+                          : ""}
+                      </span>
+                    </div>
+                  </div>
+
+                  <Link className="btn btn-sm btn-primary" to={`/runs/${run.run_id}`} style={{ width: "100%" }}>
+                    Inspect Attack Graph <ArrowRight size={13} />
+                  </Link>
+                </div>
+              ))}
+            </div>
+          </>
         )}
       </section>
 
