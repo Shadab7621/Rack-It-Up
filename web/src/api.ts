@@ -29,8 +29,9 @@ export function getApiBase(): string {
 
 export async function checkHealth(): Promise<boolean> {
   try {
-    const data = await request<{ status: string }>("/health");
-    return data.status === "ok";
+    // /demos is small and always served; /health is blocked by some browser extensions
+    await request<unknown>("/demos");
+    return true;
   } catch {
     return false;
   }
