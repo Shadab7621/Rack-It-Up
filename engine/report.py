@@ -41,7 +41,7 @@ def render_pr_comment(result: PreflightResult, dashboard_url: str = "") -> str:
     badge = "BLOCKED" if result.verdict.decision == "block" else "ALLOWED"
     icon = "🔴" if result.verdict.decision == "block" else "🟢"
     lines: list[str] = [
-        f"## {icon} Preflight Gatekeeper: **{badge}** (Risk Score: `{result.verdict.risk_score}/100`)",
+        f"## {icon} Obex Gatekeeper: **{badge}** (Risk Score: `{result.verdict.risk_score}/100`)",
         "",
     ]
 

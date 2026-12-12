@@ -1,4 +1,4 @@
-"""GitHub Action helper: call Preflight API (or local engine) and post/update PR comment."""
+"""GitHub Action helper: call Obex API (or local engine) and post/update PR comment."""
 
 from __future__ import annotations
 
@@ -126,7 +126,7 @@ def run_action(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Preflight GitHub Action PR commenter")
+    parser = argparse.ArgumentParser(description="Obex GitHub Action PR commenter")
     parser.add_argument("--plan", required=True, help="Path to terraform show -json plan.json")
     parser.add_argument("--config", default="preflight.yml", help="Optional preflight.yml path")
     args = parser.parse_args(argv)
