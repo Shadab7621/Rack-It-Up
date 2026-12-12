@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Check } from "lucide-react";
+import { ArrowLeft, Check, FileCode2, GitBranch, Gavel, ScanSearch, ShieldCheck, Wand2 } from "lucide-react";
 import * as Switch from "@radix-ui/react-switch";
 import { fetchRun, fetchRunReport, fetchVerifiedRun } from "@/api";
 import type { Finding, PreflightResult } from "@/types";
@@ -32,6 +32,35 @@ function CostBar({ low, exp, high }: { low: number; exp: number; high: number })
       </div>
       <div className="tnum mt-2 flex justify-between text-[12px] text-t2"><span>low {inr(low)}</span><span className="text-ink">expected {inr(exp)}</span><span>high {inr(high)}</span></div>
     </div>
+  );
+}
+
+function Trace({ run }: { run: PreflightResult }) {
+  const sev = { high: 0, medium: 0, low: 0 };
+  run.findings.forEach((f) => { sev[f.severity] += 1; });
+  const v = run.verification;
+  const patchLines = run.ai?.patch_tf ? run.ai.patch_tf.split("\n").filter((l) => l.trim()).length : 0;
+  const steps = [
+    { icon: FileCode2, title: "Plan parsed", detail: `${Math.max(0, run.graph.nodes.length - 1)} resources read`, tone: "ink" },
+    { icon: GitBranch, title: "Graph built", detail: `${run.graph.edges.length} edges, blast radius ${run.graph.blast_radius}`, tone: "ink" },
+    { icon: ScanSearch, title: "Analyzers ran", detail: `${run.findings.length} findings: ${sev.high} high, ${sev.medium} medium, ${sev.low} low`, tone: run.findings.length ? "bad" : "good" },
+    { icon: Gavel, title: run.verdict.decision === "block" ? "Verdict: blocked" : "Verdict: allowed", detail: `risk ${run.verdict.risk_score}/100, decided by rules`, tone: run.verdict.decision === "block" ? "bad" : "good" },
+    ...(run.ai?.patch_tf?.trim() ? [{ icon: Wand2, title: "Fix drafted", detail: `${patchLines} lines of Terraform from Gemini`, tone: "ink" }] : []),
+    ...(v ? [{ icon: ShieldCheck, title: v.passed ? "Fix verified" : "Fix partial", detail: `${v.findings_before} → ${v.findings_after} findings${v.resources_before ? `, ${v.resources_after}/${v.resources_before} resources kept` : ""}`, tone: v.passed ? "good" : "warn" }] : []),
+  ];
+  return (
+    <ol className="p-4">
+      {steps.map((st, i) => {
+        const c = st.tone === "bad" ? "var(--bad)" : st.tone === "good" ? "var(--good)" : st.tone === "warn" ? "var(--warn)" : "var(--t2)";
+        return (
+          <li key={st.title} className="rise relative flex gap-3 pb-4 last:pb-0" style={{ ["--i" as string]: i }}>
+            {i < steps.length - 1 && <span className="absolute left-[13px] top-7 h-[calc(100%-1.25rem)] w-px bg-line" />}
+            <span className="z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface" style={{ color: c }}><st.icon size={14} strokeWidth={1.75} /></span>
+            <div className="min-w-0 pt-0.5"><div className="text-[13px] font-medium">{st.title}</div><div className="text-[12px] text-t2">{st.detail}</div></div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
@@ -102,7 +131,7 @@ export function RunPage() {
         </div>
       </Card>
 
-      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+      <div className="grid items-start gap-4 xl:grid-cols-[1.4fr_1fr]">
         <Card className="min-w-0">
           <CardHeader title={selected ? `Findings touching ${selected}` : "Findings"} aside={selected ? <button className="cursor-pointer text-[12px] text-t2 hover:text-ink" onClick={() => setSelected(null)}>Clear</button> : undefined} />
           {(selected ? selectedFindings : run.findings).length === 0 ? (
@@ -125,6 +154,10 @@ export function RunPage() {
         </Card>
 
         <div className="space-y-4">
+          <Card>
+            <CardHeader title="Pipeline trace" aside={<span className="text-[12px] text-t3">what ran, in order</span>} />
+            <Trace run={run} />
+          </Card>
           <Card>
             <CardHeader title="Cost and runway" />
             <div className="space-y-4 p-4">

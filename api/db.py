@@ -110,9 +110,36 @@ def get_session() -> Iterator[Session]:
         session.close()
 
 
+def _run_stats(rec: RunRecord) -> dict[str, Any]:
+    """Per-run aggregates for dashboard charts (severity mix, rules hit, cost range, size)."""
+    try:
+        payload = json.loads(rec.result_json)
+    except (TypeError, ValueError):
+        payload = {}
+    findings = payload.get("findings", []) or []
+    severity = {"high": 0, "medium": 0, "low": 0}
+    rules: dict[str, int] = {}
+    for f in findings:
+        severity[f.get("severity", "low")] = severity.get(f.get("severity", "low"), 0) + 1
+        rules[f.get("rule", "unknown")] = rules.get(f.get("rule", "unknown"), 0) + 1
+    cost = payload.get("cost", {}) or {}
+    nodes = (payload.get("graph", {}) or {}).get("nodes", []) or []
+    verification = payload.get("verification") or {}
+    return {
+        "severity_counts": severity,
+        "rules": rules,
+        "monthly_low": cost.get("monthly_low", 0.0),
+        "monthly_high": cost.get("monthly_high", 0.0),
+        "resources": max(0, len(nodes) - 1),
+        "has_patch": bool(((payload.get("ai") or {}).get("patch_tf") or "").strip()),
+        "resources_removed": verification.get("resources_removed", []),
+    }
+
+
 def _summarize_record(rec: RunRecord) -> dict[str, Any]:
     """Convert a RunRecord into a compact summary dict for GET /runs."""
     return {
+        **_run_stats(rec),
         "run_id": rec.run_id,
         "created_at": rec.created_at.isoformat() if rec.created_at else None,
         "pr": {

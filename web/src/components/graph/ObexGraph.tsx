@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { Background, Handle, Position, ReactFlow, type NodeProps } from "@xyflow/react";
+import { Background, Controls, Handle, Position, ReactFlow, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Database, Globe, HardDrive, KeyRound, Network, Server, ShieldCheck, Waypoints } from "lucide-react";
 import type { Finding, GraphData } from "@/types";
@@ -65,8 +65,11 @@ export function ObexGraph({
       edges={edges}
       nodeTypes={nodeTypes}
       fitView
-      fitViewOptions={{ padding: 0.06 }}
-      minZoom={0.3}
+      fitViewOptions={{ padding: 0.08, maxZoom: 1 }}
+      onInit={(rf) => { setTimeout(() => rf.fitView({ padding: 0.08, maxZoom: 1 }), 60); }}
+      minZoom={0.2}
+      zoomOnScroll={false}
+      preventScrolling={false}
       nodesConnectable={false}
       nodesDraggable={false}
       onNodeClick={(_, n) => onSelect(n.id === selected ? null : n.id)}
@@ -74,6 +77,7 @@ export function ObexGraph({
       proOptions={{ hideAttribution: true }}
     >
       <Background gap={24} size={1} color="var(--line)" />
+      <Controls showInteractive={false} position="bottom-right" />
     </ReactFlow>
   );
 }

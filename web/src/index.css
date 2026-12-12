@@ -63,6 +63,9 @@ body { margin: 0; font-size: 14px; line-height: 1.5; }
 
 /* React Flow, quiet */
 .react-flow__attribution { display: none; }
+.react-flow__controls { box-shadow: none; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.react-flow__controls-button { background: var(--surface); border-bottom: 1px solid var(--line); color: var(--t2); fill: var(--t2); }
+.react-flow__controls-button:hover { background: var(--sunk); }
 .react-flow__edge-text { font-family: var(--font-mono); font-size: 10px; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -105,6 +105,13 @@ export interface RunSummary {
     cost_delta_monthly: number | null;
   } | null;
   has_verified_graph: boolean;
+  severity_counts?: { high: number; medium: number; low: number };
+  rules?: Record<string, number>;
+  monthly_low?: number;
+  monthly_high?: number;
+  resources?: number;
+  has_patch?: boolean;
+  resources_removed?: string[];
 }
 
 export interface DemoScenario {

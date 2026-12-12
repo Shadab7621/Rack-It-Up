@@ -57,6 +57,7 @@
 - **Old UI discarded.** New stack: Tailwind v4 + shadcn-style primitives (Radix) + motion-free CSS entrance, GSAP ScrollTrigger + Lenis + three.js hero (lazy-loaded), Geist fonts. Direction in `web/DESIGN.md` (built with unslop principles, CC BY 4.0, github.com/heydamir/unslop).
 - **Pages:** Landing (scroll-scrubbed 3D attack path: BLOCKED -> gate -> VERIFIED; static fallback on mobile / reduced motion), Overview (KPIs, runs table with filters, activity), Run (React Flow graph with Show verified fix toggle, findings, cost/runway, verification incl. resources preserved, patch, PR comment), Try it (3 demos + editable Terraform).
 - Verified in a real browser against the local API (landing scroll, overview, run + verified toggle, try). NOT yet checked: dark mode, 375px mobile, Lenis on touch.
+- **Dashboard v2 (after feedback "too dull"):** Overview now has sparkline KPI cards, a pipeline strip (plans -> findings -> blocked -> fixes verified -> saved), severity donut, ranked rules, cost-range and runway charts (hand-built SVG with tooltips), full-width runs table; Run page has a pipeline trace timeline and zoom controls (scroll no longer zooms the graph). `/runs` summary now includes `severity_counts`, `rules`, `monthly_low/high`, `resources`, `has_patch`.
 - Project rules added: `CLAUDE.md` (Sonnet default, Opus only when needed) + `.claude/skills/advisor`.
 
 ## 2. What Remains (Next Steps to Win)
