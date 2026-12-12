@@ -37,8 +37,9 @@
 - **Frontend (`web/`):** React + Vite + TypeScript + `@xyflow/react` (`OverviewPage.tsx`, `RunDetailPage.tsx`, `InfraNode.tsx`, `graphLayout.ts`, `types.ts`, `api.ts`).
 - **Deploy Config:** `render.yaml` Blueprint for Render Web Service + Postgres + Static/Web Frontend.
 
-### Verification Status (Last Run: 12 Dec 2026 12:55 IST)
-- **Python Test Suite:** `.venv\Scripts\python.exe -m pytest -q` -> **`33 passed`** (covers all analyzers, parser, graph, scoring, verifier, explain, CLI, MCP, action, and API).
+### Verification Status (Last Run: 12 Dec 2026 14:16 IST)
+- **Python Test Suite:** `.venv\Scripts\python.exe -m pytest -q` -> **`34 passed`** (covers all analyzers, parser, graph, scoring, verifier, explain, CLI, MCP, action, and API).
+- **Demo 1 Live Verification:** `demo1_attack_path.tf` -> **`Verification (PASSED): 1 -> 0 findings`**.
 - **Frontend Build:** `cd web; npm run build` -> **`tsc -b && vite build` passed** (`dist/` built cleanly).
 
 ---
@@ -63,4 +64,5 @@
 - `11 Dec 2026`: Initialized repo, `README.md`, `engine/` deterministic core + analyzers + verifier + Gemini `explain.py` + `cli.py` + `report.py` + `mcp_server.py` + `action/` + `docs/architecture.svg`.
 - `11 Dec 2026 (22:52 IST)`: Merged PR #1 (`feature/new-changes`, `9aaa5f2`) adding `api/`, `web/`, `render.yaml`, and `tests/test_api.py`.
 - `12 Dec 2026 (00:15 IST)`: Enabled GitHub branch protection on `main` (PR + 1 approval required); verified `33/33` pytest and `web/` Vite build locally; added `progress.md`.
-- `12 Dec 2026 (12:55 IST)`: Pushed `fix/demo1-and-ui-polish` (Person B): fixed UI audit items #2–#6 (edge label spacing/z-index, node badge overflow, MiniMap visibility/placement, 375px mobile PR cards, bento grid alignment), added dedicated full-bleed Hero + Services + Competitive Comparison + Interactive Proof Loop (`/`) with `/overview` redirect, Lenis smooth scroll, route transitions, and fluid tile spring dynamics (`33/33` pytest + `vite build` passing). Remaining for Person A/joint: Bug #1 (`engine/graph.py` read-only RDS action handling) + Render deploy + `preflight-demo`.
+- `12 Dec 2026 (12:55 IST)`: Merged PR #5 (`fix/demo1-and-ui-polish`, `8817fea`) fixing UI layout bugs, adding Hero landing page + Lenis scroll (`33/33` pytest + `vite build` passing).
+- `12 Dec 2026 (14:16 IST)`: Fixed Bug #1 in `engine/graph.py` so metadata-only IAM actions (`describe*`, `list*`, `head*`, `getbucketlocation*`) do not create attack-path edges; Demo 1 now verifies `1 -> 0` (`PASSED`), **`34/34` pytest passing**. Remaining: Render deploy + `preflight-demo` + video/deck.

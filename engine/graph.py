@@ -60,6 +60,22 @@ def _is_wildcard(val: Any) -> bool:
     return False
 
 
+def _has_service_access(action: Any, service: str) -> bool:
+    """Return True if IAM Action grants wildcard or data-plane/mutating access to `service`."""
+    items = action if isinstance(action, list) else [action]
+    for item in items:
+        if not isinstance(item, str):
+            continue
+        act = item.strip().lower()
+        if not act.startswith(f"{service}:"):
+            continue
+        op = act.split(":", 1)[1]
+        if op.startswith(("describe", "list", "getbucketlocation", "head")):
+            continue
+        return True
+    return False
+
+
 def _sg_public_ports(res: ParsedResource) -> list[str]:
     """Return port labels (e.g. '443', '22', 'all') if a security group allows 0.0.0.0/0 ingress."""
     ports: list[str] = []
@@ -187,10 +203,9 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
                 for ds in data_stores:
                     g.add_edge(role_addr, ds.address, kind="iam_admin", label="*/*")
             else:
-                action_str = json.dumps(action).lower()
                 for ds in data_stores:
-                    if (ds.type == "aws_db_instance" and "rds" in action_str) or (
-                        ds.type == "aws_s3_bucket" and "s3" in action_str
+                    if (ds.type == "aws_db_instance" and _has_service_access(action, "rds")) or (
+                        ds.type == "aws_s3_bucket" and _has_service_access(action, "s3")
                     ):
                         g.add_edge(role_addr, ds.address, kind="iam_access", label="policy")
 

@@ -46,3 +46,29 @@ def test_detects_public_s3_and_open_ssh():
     rules = {f.rule for f in findings}
     assert "open-sensitive-port" in rules
     assert "public-s3-bucket" in rules
+
+
+def test_readonly_metadata_rds_action_breaks_attack_path():
+    resources = [
+        ParsedResource(
+            address="aws_iam_role.app",
+            type="aws_iam_role",
+            name="app",
+        ),
+        ParsedResource(
+            address="aws_iam_role_policy.readonly",
+            type="aws_iam_role_policy",
+            name="readonly",
+            attributes={
+                "policy": '{"Statement":[{"Effect":"Allow","Action":["rds:DescribeDBInstances"],"Resource":"*"}]}'
+            },
+            references={"role": ["aws_iam_role.app.id"]},
+        ),
+        ParsedResource(
+            address="aws_db_instance.users",
+            type="aws_db_instance",
+            name="users",
+        ),
+    ]
+    g = build_graph(resources)
+    assert not g.has_edge("aws_iam_role.app", "aws_db_instance.users")
