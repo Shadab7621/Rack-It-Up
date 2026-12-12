@@ -37,16 +37,28 @@ def _github_request(
         return json.loads(raw) if raw else None
 
 
+def collect_tf_text(root: Path) -> str:
+    """Concatenate the root module's .tf files (provider config excluded) so the API can verify a fix."""
+    parts = []
+    for path in sorted(root.glob("*.tf")):
+        if path.name.startswith("provider"):
+            continue
+        parts.append(path.read_text(encoding="utf-8"))
+    return "\n".join(parts)
+
+
 def _call_preflight_api(
     api_url: str,
     plan_data: dict[str, Any],
     pr_meta: dict[str, Any],
     config_yaml: str | None,
+    tf_text: str = "",
 ) -> dict[str, Any]:
     endpoint = f"{api_url.rstrip('/')}/analyze"
     body = json.dumps(
         {
             "plan": plan_data,
+            "tf_text": tf_text,
             "pr": pr_meta,
             "config_yaml": config_yaml,
         }
@@ -78,6 +90,7 @@ def run_action(
     config_path: Path | None = None,
     api_url: str = "",
     dashboard_url: str = "",
+    tf_root: Path | None = None,
 ) -> int:
     """Analyze plan.json via API (or local engine), post PR comment, and return exit code."""
     plan_data = json.loads(plan_path.read_text(encoding="utf-8"))
@@ -93,7 +106,8 @@ def run_action(
     pr_meta = {"repo": repo, "number": pr_number, "sha": sha}
 
     if api_url:
-        result_dict = _call_preflight_api(api_url, plan_data, pr_meta, config_yaml)
+        tf_text = collect_tf_text(tf_root) if tf_root else ""
+        result_dict = _call_preflight_api(api_url, plan_data, pr_meta, config_yaml, tf_text)
         from engine.report import render_pr_comment
         from engine.schema import PreflightResult
 
@@ -108,6 +122,7 @@ def run_action(
 
         result = run_preflight(
             plan_data=plan_data,
+            tf_text=collect_tf_text(tf_root) if tf_root else "",
             pr=PRMetadata(**pr_meta),
             config_yaml=config_yaml,
             with_ai=True,
@@ -129,6 +144,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Obex GitHub Action PR commenter")
     parser.add_argument("--plan", required=True, help="Path to terraform show -json plan.json")
     parser.add_argument("--config", default="preflight.yml", help="Optional preflight.yml path")
+    parser.add_argument("--tf-dir", default=".", help="Directory with the .tf sources (sent so the fix can be verified)")
     args = parser.parse_args(argv)
 
     return run_action(
@@ -136,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
         config_path=Path(args.config) if args.config else None,
         api_url=os.environ.get("PREFLIGHT_API_URL", ""),
         dashboard_url=os.environ.get("PREFLIGHT_DASHBOARD_URL", ""),
+        tf_root=Path(args.tf_dir),
     )
 
 

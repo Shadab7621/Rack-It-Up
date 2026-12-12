@@ -3,7 +3,6 @@
 > **For any AI session (Antigravity, Claude Code, OxCode):** Read [README.md](README.md) and this file (`progress.md`) first before writing code. Update this file after every successful push.
 
 **Repo:** `https://github.com/Shadab7621/Rack-It-Up.git`  
-**Hackathon:** Rack It Up 2026 (`11 Dec 2026 18:00 IST -> 13 Dec 2026 18:00 IST`)  
 **Current Branch Protection:** `main` requires a Pull Request + 1 approval before merging.
 
 ---
@@ -67,25 +66,32 @@
 - Cache regenerated (patch text changed => keys changed). **If `patch.py` or the demo `.tf` change, regenerate cache with the API key** (`run_preflight(..., with_ai=True)` per demo) or offline demos will show PARTIAL.
 - **45+ tests passing.**
 
-## 2. What Remains (Next Steps to Win)
+## 2. Deployed (12 Dec 2026)
 
-1. **Render Deployment (30% of Judging Score):**
-   - Deploy `render.yaml` on Render (FastAPI + Render Postgres + React/Vite frontend).
-   - Set `GEMINI_API_KEY` on the Render FastAPI service and `VITE_API_URL` on the Render frontend.
-   - Verify the live public URL works on **phone + incognito**.
-2. **`obex-demo` Separate Repo & 3 Live PRs:**
-   - Create `obex-demo` on GitHub with `.github/workflows/preflight.yml` (from `action/preflight.yml`) and `PREFLIGHT_API_URL` / `PREFLIGHT_DASHBOARD_URL` repo vars.
-   - Open the 3 scripted PRs (`demo1_attack_path.tf`, `demo2_cost_trap.tf`, `demo3_ai_generated.tf`) and verify PR comments + blocking checks + live Render dashboard links.
-3. **Submission Assets (Due before Hour 46):**
-   - Record demo video (`<= 3 min`).
-   - Build pitch deck on the official Unstop template (use `docs/architecture.svg` / `docs/architecture.html`).
-   - Submit on Unstop (live link, public repo, video, deck, theme).
+- **Render (free tier):** API `https://preflight-api-lz45.onrender.com`, dashboard `https://preflight-web-fwno.onrender.com`, free Postgres, created from `render.yaml`. The service names still say `preflight-*`; the code and UI say Obex.
+- Verified live: all three demos analyse, fix and verify through the deployed API (`4 -> 0`, `6 -> 0`, `5 -> 0`).
+- Free-tier API sleeps when idle; open the site a few minutes before a demo.
+- Fixed: the sidebar status check used `/health`, which a browser extension blocked; it now uses `/demos` (PR #11).
 
----
+## 3. Demo repo and Action
 
-## 3. Push History Log
-- `11 Dec 2026`: Initialized repo, `README.md`, `engine/` deterministic core + analyzers + verifier + Gemini `explain.py` + `cli.py` + `report.py` + `mcp_server.py` + `action/` + `docs/architecture.svg`.
-- `11 Dec 2026 (22:52 IST)`: Merged PR #1 (`feature/new-changes`, `9aaa5f2`) adding `api/`, `web/`, `render.yaml`, and `tests/test_api.py`.
-- `12 Dec 2026 (00:15 IST)`: Enabled GitHub branch protection on `main` (PR + 1 approval required); verified `33/33` pytest and `web/` Vite build locally; added `progress.md`.
-- `12 Dec 2026 (12:55 IST)`: Merged PR #5 (`fix/demo1-and-ui-polish`, `8817fea`) fixing UI layout bugs, adding Hero landing page + Lenis scroll (`33/33` pytest + `vite build` passing).
-- `12 Dec 2026 (14:16 IST)`: Fixed Bug #1 in `engine/graph.py` so metadata-only IAM actions (`describe*`, `list*`, `head*`, `getbucketlocation*`) do not create attack-path edges; Demo 1 now verifies `1 -> 0` (`PASSED`), **`34/34` pytest passing**. Remaining: Render deploy + `obex-demo` + video/deck.
+- `action/post_pr_comment.py` now also sends the repo's `.tf` source (`collect_tf_text`, provider files excluded) so the API can verify the fix, not only analyse the plan. PR comments therefore show "Verification (PASSED): N -> 0".
+- The report shows `Resources preserved: N/N (+M added by the fix)` when a fix adds resources.
+- `obex-demo` (public) holds the workflow, `provider.tf`, an empty baseline `main.tf` and three PR branches (`demo/attack-path`, `demo/cost-trap`, `demo/ai-generated`). Repo variables `PREFLIGHT_API_URL` and `PREFLIGHT_DASHBOARD_URL` must be set under Settings -> Secrets and variables -> Actions -> Variables.
+
+## 4. Docs
+
+- README rewritten as a product README with the architecture diagram (`docs/architecture.svg` / `.html`, made with the diagram-design skill).
+- Landing page no longer shows hackathon branding or the "Limits" section; limits are in the README.
+
+## 5. Remaining
+
+1. Clear the live and local databases before recording (`delete from runs;`).
+2. Demo video (3 minutes or less), pitch deck, Unstop submission.
+3. Optional: rename the Render services to `obex-*` (needs a Blueprint redo; `render.yaml` rename is in PR #10, not merged on purpose).
+
+## 6. Push history
+
+- `11 Dec 2026`: repo, engine, analyzers, verifier, Gemini explain, CLI, MCP, Action, architecture diagram.
+- `11-12 Dec 2026`: API, dashboard v1, `render.yaml`, branch protection on `main`.
+- `12 Dec 2026`: PR #7 engine hardening, PR #8 real-plan validation and patch normalisation, PR #9 Obex rebrand and UI redesign (landing hero, dashboard, motion, dark mode), render deploy, PR #11 status-check fix.

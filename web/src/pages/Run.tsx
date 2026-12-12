@@ -181,7 +181,7 @@ export function RunPage() {
                 v.resources_removed?.length ? (
                   <p className="text-[14.5px] text-bad">Rejected: the patch deleted <span className="mono">{v.resources_removed.join(", ")}</span>.</p>
                 ) : (
-                  <p className="text-[14.5px] text-t2">Resources preserved: <span className="tnum text-ink">{v.resources_after}/{v.resources_before}</span></p>
+                  <p className="text-[14.5px] text-t2">Resources preserved: <span className="tnum text-ink">{v.resources_before}/{v.resources_before}</span>{(v.resources_after ?? 0) > v.resources_before ? <span className="text-t3"> (+{(v.resources_after ?? 0) - v.resources_before} added by the fix)</span> : null}</p>
                 )
               ) : null}
             </div>

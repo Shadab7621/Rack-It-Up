@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg viewBox="0 0 1080 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="preflight-arch-title preflight-arch-desc" id="architecture-root">
-        <title id="preflight-arch-title">Obex System Architecture</title>
-        <desc id="preflight-arch-desc">Flow from GitHub Pull Request and Action through the deterministic Parser, Graph, Analyzers, and Verdict Engine to Gemini 2.5 Flash, the Verifier Loop, and Render FastAPI, Postgres, and React Flow UI.</desc>
+<svg viewBox="0 0 1080 430" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="obex-arch-title obex-arch-desc" id="architecture-root">
+        <title id="obex-arch-title">Obex System Architecture</title>
+        <desc id="obex-arch-desc">Flow from GitHub Pull Request and Action through the deterministic Parser, Graph, Analyzers, and Verdict Engine to Gemini 2.5 Flash, the Verifier Loop, and Render FastAPI, Postgres, and React Flow UI.</desc>
         <defs>
       <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
       #architecture-root { color: #2d3142; font-family: 'Geist', system-ui, -apple-system, sans-serif; }

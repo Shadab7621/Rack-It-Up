@@ -309,7 +309,7 @@ export function Landing() {
             </tbody>
           </table>
         </div></Reveal>
-        <p className="mt-3 text-[13px] text-t3">Summarised from each tool's public documentation. Our own side-by-side benchmark on the three demo PRs is in progress.</p>
+        <p className="mt-3 text-[13px] text-t3">Summarised from each tool's public documentation.</p>
       </section>
 
       <section className="border-t border-line bg-surface">
