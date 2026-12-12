@@ -106,7 +106,7 @@ export function RunPage() {
         <div>
           <div className="flex items-center gap-3">
             <h1 className="text-[26px] font-semibold tracking-tight"><span className="mono text-[19px]">{run.pr.repo}</span> <span className="text-t3">#{run.pr.number}</span></h1>
-            {blocked ? <Badge tone="bad">Blocked</Badge> : <Badge tone="good">Allowed</Badge>}
+            <AnimatePresence mode="wait" initial={false}><motion.span key={String(!blocked || (showFix && !!verified))} initial={{ opacity: 0, scale: 0.8, y: 4 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ duration: 0.2 }}>{showFix && verified ? <Badge tone="good"><Check size={12} /> Verified</Badge> : blocked ? <Badge tone="bad">Blocked</Badge> : <Badge tone="good">Allowed</Badge>}</motion.span></AnimatePresence>
           </div>
           <p className="mono mt-1 text-[13px] text-t3">{run.pr.sha} · {run.run_id.slice(0, 8)}</p>
         </div>

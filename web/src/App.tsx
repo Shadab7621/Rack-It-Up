@@ -5,6 +5,7 @@ import { FlaskConical, LayoutDashboard } from "lucide-react";
 import { checkHealth, getApiBase } from "./api";
 import { LogoMark } from "./components/Logo";
 import { ThemeToggle } from "./components/ThemeToggle";
+import { CurtainProvider } from "./components/Curtain";
 import { Landing } from "./pages/Landing";
 import { Overview } from "./pages/Overview";
 const RunPage = lazy(() => import("./pages/Run").then((m) => ({ default: m.RunPage })));
@@ -66,6 +67,7 @@ function Shell() {
 export function App() {
   return (
     <BrowserRouter>
+      <CurtainProvider>
       <ScrollTop />
       <Routes>
         <Route path="/" element={<Landing />} />
@@ -75,6 +77,7 @@ export function App() {
           <Route path="/try" element={<TryPage />} />
         </Route>
       </Routes>
+      </CurtainProvider>
     </BrowserRouter>
   );
 }

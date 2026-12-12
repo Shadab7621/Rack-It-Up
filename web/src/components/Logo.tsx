@@ -14,9 +14,9 @@ export function LogoMark({ size = 20, className }: { size?: number; className?: 
 
 export function Wordmark({ className = "" }: { className?: string }) {
   return (
-    <span className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}>
-      <LogoMark />
-      <span>obex</span>
+    <span className={`inline-flex items-center gap-2 ${className}`}>
+      <LogoMark size={22} />
+      <span className="font-brand text-[21px] font-bold leading-none tracking-[-0.03em]">Obex</span>
     </span>
   );
 }

@@ -1,12 +1,14 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { CurtainLink } from "@/components/Curtain";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { Wordmark } from "@/components/Logo";
 import { Reveal } from "@/components/Reveal";
-import { motion, useInView, useScroll, useTransform, type MotionValue } from "motion/react";
+import { CountUp } from "@/components/charts";
+import { motion, useInView } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CHAIN } from "@/components/hero/chain";
@@ -62,14 +64,6 @@ const STEPS = [
   ["04", "Prove the fix", "Gemini drafts a patch. Obex re-runs the analyzers on it and only calls it fixed at zero findings with no resources deleted."],
 ] as const;
 
-function Dot({ p, at }: { p: MotionValue<number>; at: number }) {
-  const on = useTransform(p, [at - 0.04, at + 0.02], [0, 1]);
-  const bg = useTransform(on, [0, 1], ["var(--surface)", "var(--ink)"]);
-  const bd = useTransform(on, [0, 1], ["var(--line)", "var(--ink)"]);
-  const sc = useTransform(on, [0, 0.6, 1], [1, 1.35, 1]);
-  return <motion.span className="relative z-10 block h-4 w-4 rounded-full border-2" style={{ backgroundColor: bg, borderColor: bd, scale: sc }} />;
-}
-
 function Pips({ n }: { n: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const seen = useInView(ref, { once: true, margin: "-80px" });
@@ -96,25 +90,67 @@ const ROWS: [string, string, string, string, string][] = [
   ["Fix that re-checks itself", "No", "No", "No", "Yes"],
 ];
 
-function StepsTrack() {
-  const ref = useRef<HTMLDivElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.55"] });
-  return (
-    <div ref={ref} className="relative mt-14">
-      <div className="absolute left-2 right-2 top-[7px] hidden h-0.5 bg-line md:block" />
-      <motion.div className="absolute left-2 right-2 top-[7px] hidden h-0.5 origin-left bg-ink md:block" style={{ scaleX: scrollYProgress }} />
-      <div className="grid gap-6 md:grid-cols-4">
-        {STEPS.map(([n, t, d], i) => (
-          <motion.div key={n} className="group" initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.6, delay: i * 0.1, ease: [0.2, 0, 0, 1] }}>
-            <div className="hidden md:block"><Dot p={scrollYProgress} at={i / 3 * 0.9} /></div>
-            <div className="mt-5 rounded-card border border-line bg-surface p-6 transition-[transform,border-color] duration-200 group-hover:-translate-y-1 group-hover:border-ink/30">
-              <div className="mono text-[13px] text-t3">{n}</div>
-              <h3 className="mt-3 text-[18px] font-semibold">{t}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-t2">{d}</p>
-            </div>
-          </motion.div>
+function Stage({ i, on }: { i: number; on: boolean }) {
+  const ease = [0.2, 0, 0, 1] as const;
+  if (i === 0)
+    return (
+      <div className="space-y-1.5">
+        {[0.8, 0.55, 0.9, 0.4].map((w, k) => (
+          <motion.div key={k} className="h-2 origin-left rounded-full bg-t3/50" style={{ width: `${w * 100}%` }} initial={{ scaleX: 0 }} animate={{ scaleX: on ? 1 : 0 }} transition={{ duration: 0.5, delay: 0.2 + k * 0.15, ease }} />
         ))}
+        <motion.div className="mono whitespace-nowrap pt-1 text-[11.5px] text-t3" initial={{ opacity: 0 }} animate={{ opacity: on ? 1 : 0 }} transition={{ delay: 1 }}>plan.json</motion.div>
       </div>
+    );
+  if (i === 1)
+    return (
+      <svg viewBox="0 0 220 64" className="w-full" aria-hidden="true">
+        <motion.path d="M14 32 H70 L110 12 H150 L190 32" fill="none" stroke="var(--bad)" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" initial={{ pathLength: 0 }} animate={{ pathLength: on ? 1 : 0 }} transition={{ duration: 1.1, delay: 0.2, ease }} />
+        {[[14, 32], [70, 32], [110, 12], [150, 12], [190, 32]].map(([x, y], k) => (
+          <motion.circle key={k} cx={x} cy={y} r="5" fill="var(--surface)" stroke="var(--bad)" strokeWidth="2.5" initial={{ scale: 0 }} animate={{ scale: on ? 1 : 0 }} transition={{ delay: 0.2 + k * 0.22, type: "spring", stiffness: 400, damping: 16 }} style={{ transformOrigin: `${x}px ${y}px` }} />
+        ))}
+      </svg>
+    );
+  if (i === 2)
+    return (
+      <div className="flex h-full items-center gap-3">
+        <motion.div className="mono rounded-control border-2 border-bad px-3 py-1.5 text-[15px] font-bold tracking-widest text-bad" initial={{ scale: 2.2, opacity: 0, rotate: -10 }} animate={on ? { scale: 1, opacity: 1, rotate: -4 } : { scale: 2.2, opacity: 0, rotate: -10 }} transition={{ type: "spring", stiffness: 380, damping: 18, delay: 0.3 }}>BLOCKED</motion.div>
+        <div className="mono text-[13px] text-t2">risk <span className="tnum text-ink">{on ? <CountUp value={90} /> : 0}</span></div>
+      </div>
+    );
+  return (
+    <div className="mono space-y-1.5 text-[13px]">
+      <motion.div className="relative text-t3" initial={{ opacity: 0 }} animate={{ opacity: on ? 1 : 0 }} transition={{ delay: 0.2 }}>
+        <span className="text-bad">- Action = "*"</span>
+        <motion.span className="absolute left-0 top-1/2 h-px bg-bad" initial={{ width: 0 }} animate={{ width: on ? "100%" : 0 }} transition={{ delay: 0.7, duration: 0.4, ease }} />
+      </motion.div>
+      <motion.div className="text-good" initial={{ opacity: 0, x: -8 }} animate={{ opacity: on ? 1 : 0, x: on ? 0 : -8 }} transition={{ delay: 1.1, duration: 0.4, ease }}>+ s3:GetObject</motion.div>
+      <motion.div className="flex items-center gap-1.5 text-good" initial={{ opacity: 0 }} animate={{ opacity: on ? 1 : 0 }} transition={{ delay: 1.6 }}><Check size={14} /> 4 → 0 findings</motion.div>
+    </div>
+  );
+}
+
+function StepCard({ i, n, t, d }: { i: number; n: string; t: string; d: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const on = useInView(ref, { once: true, margin: "-120px" });
+  return (
+    <motion.div ref={ref} className="group relative flex flex-col rounded-card border border-line bg-surface p-6 transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-ink/30" initial={{ opacity: 0, y: 36 }} animate={on ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.6, delay: i * 0.12, ease: [0.2, 0, 0, 1] }}>
+      <div className="flex items-center justify-between"><span className="mono text-[13px] text-t3">{n}</span>
+        <motion.span className="h-2 w-2 rounded-full bg-good" initial={{ scale: 0 }} animate={{ scale: on ? [0, 1.8, 1] : 0 }} transition={{ delay: 1.8 + i * 0.12, duration: 0.5 }} />
+      </div>
+      <div className="my-5 flex h-[84px] items-center rounded-control bg-sunk px-4"><div className="w-full"><Stage i={i} on={on} /></div></div>
+      <h3 className="text-[18px] font-semibold">{t}</h3>
+      <p className="mt-2 text-[15px] leading-relaxed text-t2">{d}</p>
+      {i < 3 && (
+        <motion.span className="absolute -right-[18px] top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full border border-line bg-surface text-t2 md:flex" animate={{ x: [0, 4, 0] }} transition={{ repeat: Infinity, duration: 1.8, delay: i * 0.3, ease: "easeInOut" }}><ArrowRight size={13} /></motion.span>
+      )}
+    </motion.div>
+  );
+}
+
+function StepsTrack() {
+  return (
+    <div className="mt-14 grid gap-8 md:grid-cols-4 md:gap-9">
+      {STEPS.map(([n, t, d], i) => <StepCard key={n} i={i} n={n} t={t} d={d} />)}
     </div>
   );
 }
@@ -170,7 +206,7 @@ export function Landing() {
           </nav>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Button asChild size="sm"><Link to="/overview">Open dashboard</Link></Button>
+            <Button asChild size="sm"><CurtainLink to="/overview">Open dashboard</CurtainLink></Button>
           </div>
         </div>
       </header>
@@ -189,8 +225,8 @@ export function Landing() {
               Obex reads the Terraform in your pull request, traces how an attacker would reach your data, and blocks the merge until a fix is verified. No cloud credentials.
             </p>
             <div className="mt-7 flex flex-wrap items-center gap-3">
-              <Button asChild size="lg"><Link to="/try">Run it on a demo <ArrowRight size={16} /></Link></Button>
-              <Button asChild size="lg" variant="secondary"><Link to="/overview">Open dashboard</Link></Button>
+              <Button asChild size="lg"><CurtainLink to="/try">Run it on a demo <ArrowRight size={16} /></CurtainLink></Button>
+              <Button asChild size="lg" variant="secondary"><CurtainLink to="/overview">Open dashboard</CurtainLink></Button>
             </div>
             <div className="mt-8 flex items-center gap-3 text-[14.5px]" aria-live="polite">
               {fixed ? <Badge tone="good">VERIFIED</Badge> : <Badge tone="bad">BLOCKED</Badge>}
@@ -230,13 +266,13 @@ export function Landing() {
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {DEMOS.map((d, i) => (
               <Reveal key={d.id} i={i} className="flex">
-              <Link to={`/try?demo=${d.id}`} className="group flex w-full flex-col rounded-card border border-line bg-canvas p-6 transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-ink/30">
+              <CurtainLink to={`/try?demo=${d.id}`} className="group flex w-full flex-col rounded-card border border-line bg-canvas p-6 transition-[transform,border-color] duration-200 hover:-translate-y-1 hover:border-ink/30">
                 <h3 className="text-[15px] font-medium">{d.title}</h3>
                 <p className="mt-2 flex-1 text-[14.5px] leading-relaxed text-t2">{d.note}</p>
                 <div className="mono mt-5 text-[13px] text-good tnum">{d.stat}</div>
                 <Pips n={d.n} />
                 <div className="mt-3 inline-flex items-center gap-1 text-[14.5px] text-t2 group-hover:text-ink">Run it <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" /></div>
-              </Link>
+              </CurtainLink>
               </Reveal>
             ))}
           </div>
@@ -276,11 +312,20 @@ export function Landing() {
         <p className="mt-3 text-[13px] text-t3">Summarised from each tool's public documentation. Our own side-by-side benchmark on the three demo PRs is in progress.</p>
       </section>
 
+      <section className="border-t border-line bg-surface">
+        <div className="mx-auto max-w-6xl px-5 py-28 text-center">
+          <Reveal><h2 className="mx-auto max-w-2xl text-[44px] font-semibold leading-[1.08] tracking-tight sm:text-[56px]">Block the next risky <span className="sheen">pull request.</span></h2></Reveal>
+          <Reveal i={1}><p className="mx-auto mt-5 max-w-md text-[17px] text-t2">Paste a plan, or run a demo. It takes a few seconds and needs no cloud account.</p></Reveal>
+          <Reveal i={2} className="mt-9 flex justify-center gap-3">
+            <Button asChild size="lg" className="group"><CurtainLink to="/try">Run a demo <ArrowRight size={16} className="transition-transform duration-200 group-hover:translate-x-1" /></CurtainLink></Button>
+            <Button asChild size="lg" variant="secondary"><CurtainLink to="/overview">Open dashboard</CurtainLink></Button>
+          </Reveal>
+        </div>
+      </section>
       <footer className="border-t border-line">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-[14.5px] text-t3">
           <Wordmark className="text-ink" />
           <span>Stop risky Terraform before it merges.</span>
-          <Link to="/overview" className="text-t2 hover:text-ink">Open dashboard</Link>
         </div>
       </footer>
     </div>
