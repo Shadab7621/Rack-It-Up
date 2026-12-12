@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 from typing import Iterable
 
+from engine.patch import normalize_patch
 from engine.schema import AIExplanation, Finding
 
 DEFAULT_MODEL = "gemini-2.5-flash"
@@ -56,6 +57,7 @@ def explain_findings(
     cache_file = CACHE_DIR / f"{key}.json"
     if cache_file.exists():
         cached = AIExplanation.model_validate_json(cache_file.read_text(encoding="utf-8"))
+        cached = cached.model_copy(update={"patch_tf": normalize_patch(cached.patch_tf)})
         _CACHE[key] = cached
         return cached
 
@@ -94,6 +96,7 @@ def explain_findings(
             },
         )
         result = AIExplanation.model_validate_json(response.text)
+        result = result.model_copy(update={"patch_tf": normalize_patch(result.patch_tf)})
         _CACHE[key] = result
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
         cache_file.write_text(result.model_dump_json(indent=2), encoding="utf-8")

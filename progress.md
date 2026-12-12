@@ -52,6 +52,13 @@
 - Contract additions are optional fields (`web/src/types.ts` updated). **41/41 pytest.**
 - Not done: real `terraform plan` validation (terraform not installed locally), `preflight-demo` repo.
 
+### Real Terraform validation (branch `fix/real-plan-validation`, Person A, 12 Dec 2026)
+- Installed Terraform 1.17.3; ran real `init/plan/show -json` (AWS provider ~5.0, dummy creds + skip flags). Plan-JSON analysis == HCL analysis for all 3 demos (`tests/fixtures/real_plans/`, `tests/test_real_plans.py`).
+- **Found:** demo1 fixture was invalid Terraform (missing `subnets`, `assume_role_policy`, `vpc_id`) -> fixed. The demo repo needs a `provider.tf` (region + `skip_credentials_validation`, `skip_requesting_account_id`, `skip_metadata_api_check`, dummy keys).
+- **Found:** "verified" AI patches were not always valid Terraform (one-line HCL for demo2; undeclared `var.db_password` for demo3). New `engine/patch.py` (`normalize_patch`) reflows HCL and declares missing variables (`default = null`). All 3 patches now `terraform plan` cleanly.
+- Cache regenerated (patch text changed => keys changed). **If `patch.py` or the demo `.tf` change, regenerate cache with the API key** (`run_preflight(..., with_ai=True)` per demo) or offline demos will show PARTIAL.
+- **45+ tests passing.**
+
 ## 2. What Remains (Next Steps to Win)
 
 1. **Render Deployment (30% of Judging Score):**
