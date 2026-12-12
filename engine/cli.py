@@ -1,4 +1,4 @@
-"""Command-line interface for running Preflight locally or in CI."""
+"""Command-line interface for running Obex locally or in CI."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ def _load_dotenv(dotenv_path: Path) -> None:
 
 def _format_summary(res: PreflightResult) -> str:
     lines = [
-        f"Preflight Verdict: {res.verdict.decision.upper()} (risk score: {res.verdict.risk_score}/100)",
+        f"Obex Verdict: {res.verdict.decision.upper()} (risk score: {res.verdict.risk_score}/100)",
         f"Monthly Cost ({res.cost.currency}): low={res.cost.monthly_low:.0f}, "
         f"expected={res.cost.monthly_expected:.0f}, high={res.cost.monthly_high:.0f}",
     ]
@@ -54,7 +54,7 @@ def _format_summary(res: PreflightResult) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Preflight Terraform PR gatekeeper CLI")
+    parser = argparse.ArgumentParser(description="Obex Terraform PR gatekeeper CLI")
     parser.add_argument("target", help="Path to a .tf file or terraform show -json .json file")
     parser.add_argument("--config", help="Optional path to preflight.yml", default=None)
     parser.add_argument("--ai", action="store_true", help="Run Gemini explanation + verifier")

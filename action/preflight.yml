@@ -1,4 +1,4 @@
-name: Preflight Gatekeeper
+name: Obex Gatekeeper
 
 on:
   pull_request:
@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Run Preflight & Post PR Comment
+      - name: Run Obex & Post PR Comment
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PREFLIGHT_API_URL: ${{ vars.PREFLIGHT_API_URL }}

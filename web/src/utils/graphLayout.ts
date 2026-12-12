@@ -1,6 +1,8 @@
 import { MarkerType, type Edge, type Node } from "@xyflow/react";
 import type { Finding, GraphData, GraphEdgeData, GraphNodeData, RiskLevel } from "../types";
 
+export interface Palette { bad: string; good: string; warn: string; line: string; t2: string; t3: string; surface: string }
+
 export interface InfraNodeData extends Record<string, unknown> {
   label: string;
   address: string;
@@ -53,9 +55,10 @@ export function buildFlowElements(
   options: {
     verifiedMode: boolean;
     selectedNodeId: string | null;
+    palette: Palette;
   }
 ): { nodes: Node<InfraNodeData>[]; edges: Edge[] } {
-  const { verifiedMode, selectedNodeId } = options;
+  const { verifiedMode, selectedNodeId, palette } = options;
   const attackEdgeKeys = computeAttackEdgeSet(findings);
   const attackNodeSet = computeAttackNodeSet(findings);
   const chokeSet = new Set(graph.choke_points);
@@ -69,8 +72,8 @@ export function buildFlowElements(
     columns.set(col, list);
   }
 
-  const colSpacingX = 380;
-  const rowSpacingY = 148;
+  const colSpacingX = 300;
+  const rowSpacingY = 112;
 
   const flowNodes: Node<InfraNodeData>[] = [];
   const sortedCols = Array.from(columns.keys()).sort((a, b) => a - b);
@@ -84,7 +87,7 @@ export function buildFlowElements(
       const effectiveRisk: RiskLevel = allClean ? "none" : node.risk;
       flowNodes.push({
         id: node.id,
-        type: "infraNode",
+        type: "obexNode",
         position: { x: col * colSpacingX, y: startY + idx * rowSpacingY },
         data: {
           label: node.label,
@@ -105,41 +108,38 @@ export function buildFlowElements(
     const isChoke = !allClean && chokeSet.has(`${edge.from} -> ${edge.to}`);
 
     const stroke = allClean
-      ? "#10b981"
+      ? palette.good
       : isAttackEdge
-        ? "#ef4444"
+        ? palette.bad
         : isChoke
-          ? "#f59e0b"
-          : "#94a3b8";
+          ? palette.warn
+          : palette.line;
 
     return {
       id: `e-${index}-${edge.from}-${edge.to}`,
       source: edge.from,
       target: edge.to,
       label: isChoke ? `${edge.label || edge.kind} (choke)` : edge.label || edge.kind,
-      animated: isAttackEdge || allClean,
+      animated: false,
       zIndex: 20,
       style: {
         stroke,
-        strokeWidth: isAttackEdge ? 2.8 : allClean ? 2.1 : 1.75,
+        strokeWidth: isAttackEdge ? 2 : 1.5,
       },
       labelStyle: {
-        fill: isAttackEdge ? "#b91c1c" : allClean ? "#047857" : "#475569",
-        fontSize: 11,
-        fontFamily: "JetBrains Mono, monospace",
-        fontWeight: 600,
+        fill: isAttackEdge ? palette.bad : allClean ? palette.good : palette.t3,
+        fontSize: 10,
+        fontFamily: "Geist Mono Variable, monospace",
+        fontWeight: 500,
       },
-      labelBgStyle: {
-        fill: "#ffffff",
-        fillOpacity: 0.94,
-      },
-      labelBgPadding: [7, 3],
-      labelBgBorderRadius: 6,
+      labelBgStyle: { fill: palette.surface, fillOpacity: 1 },
+      labelBgPadding: [6, 3],
+      labelBgBorderRadius: 4,
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: stroke,
-        width: 18,
-        height: 18,
+        width: 14,
+        height: 14,
       },
     };
   });

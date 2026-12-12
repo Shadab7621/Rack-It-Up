@@ -1,6 +1,6 @@
-# Preflight
+# Obex
 
-> **A pull-request gatekeeper for cloud infrastructure.** Preflight reads the Terraform change in a PR *before it is merged*, finds the dangerous and expensive mistakes, explains them in plain language, proposes a fix, **proves the fix works**, and blocks the merge until it is safe. It needs no real cloud credentials.
+> **A pull-request gatekeeper for cloud infrastructure.** Obex reads the Terraform change in a PR *before it is merged*, finds the dangerous and expensive mistakes, explains them in plain language, proposes a fix, **proves the fix works**, and blocks the merge until it is safe. It needs no real cloud credentials.
 
 Built for **Rack It Up 2026** (48-hour online hackathon on Unstop, by Karma Enterprises / Rack'Em). Team of 2, both using Claude Code ("vibe coding"). Theme: **Developer Tools & Infra** (Open Innovation was the earlier plan; confirm the theme at submission).
 
@@ -26,14 +26,14 @@ Built for **Rack It Up 2026** (48-hour online hackathon on Unstop, by Karma Ente
 
 Developers now assemble cloud infrastructure from Terraform and, increasingly, from AI-generated Terraform. Mistakes such as a public database, an admin IAM role, or a forgotten NAT gateway usually surface **after deployment**, when the damage or the bill already exists. AWS's own tools (Billing, CloudWatch, Amazon Q) are reactive and only see what is already running inside one AWS account. Companies also avoid handing developers raw console access.
 
-**Preflight moves the check to the pull request**, where it is cheap to fix.
+**Obex moves the check to the pull request**, where it is cheap to fix.
 
 ### Positioning (use in the pitch)
 > "Wiz-style attack-path reasoning, but **before merge**, with **no cloud credentials**, and a **fix that proves itself**."
 
 Be honest about neighbours and say what is different:
 - **Infracost** estimates cost in PRs. **Checkov / tfsec** list flat rule violations. Paid security platforms (e.g. Wiz) do attack-path analysis, but on deployed clouds.
-- Preflight combines **cost + attack paths + a verified fix** in one PR comment, and (stretch) guards AI-written infrastructure.
+- Obex combines **cost + attack paths + a verified fix** in one PR comment, and (stretch) guards AI-written infrastructure.
 
 ### What makes it different (the 5 signature ideas)
 | # | Idea | Why judges care |
@@ -64,7 +64,7 @@ Stretch (only if time): code-aware spend guard (unthrottled paid-AI calls), CLI 
 
 Pipeline: PR -> CI plan JSON -> resource graph -> analyzers -> **deterministic verdict** -> Gemini explain + patch -> **self-healing verifier** (re-runs analyzers on the patch) -> store + dashboard, and the verdict returns to the PR as a comment and a blocking check.
 
-![Preflight System Architecture](docs/architecture.svg)
+![Obex System Architecture](docs/architecture.svg)
 
 <details>
 <summary>Mermaid source (vertical view)</summary>
@@ -147,7 +147,7 @@ preflight/
     fixtures/        # *.plan.json (safe + dangerous samples)
 README.md
 ```
-The demo target lives in a **separate repo** (`preflight-demo`) with a few Terraform files and 3 scripted bad PRs.
+The demo target lives in a **separate repo** (`obex-demo`) with a few Terraform files and 3 scripted bad PRs.
 
 ---
 
@@ -235,7 +235,7 @@ The frontend builds against fixtures of this shape while the backend is still be
 
 ## 8. GitHub Action and PR experience
 - Workflow triggers on pull requests touching `**/*.tf`.
-- Steps: checkout -> `terraform init/plan/show -json` (dummy creds) -> call Preflight API -> post/update **one** PR comment -> set a **required status check** (fail on `block`).
+- Steps: checkout -> `terraform init/plan/show -json` (dummy creds) -> call Obex API -> post/update **one** PR comment -> set a **required status check** (fail on `block`).
 - The PR comment contains: verdict badge, top attack path (text), cost delta + runway, short AI explanation, collapsible verified patch, link to the dashboard graph.
 
 ## 9. Dashboard (React Flow)
@@ -266,7 +266,7 @@ Each PR should be reproducible with one command and have cached Gemini output.
 |---|---|---|
 | **Person A (Engine & Action)** | `engine/` (`schema.py`, `parser.py`, `graph.py`, `analyzers/`, `pricing.py`, `scoring.py`, `explain.py`, `verifier.py`, `pipeline.py`, `report.py`, `cli.py`, `mcp_server.py`), `action/`, `tests/` (**DONE on `main`**) | `engine/`, `action/`, `tests/` |
 | **Person B (Product, API, UI & Render)** | FastAPI backend + Postgres DB (`api/`), Render deployment, React + Vite + React Flow UI (`web/`), pitch assets | `api/`, `web/` |
-| **Both** | `preflight-demo` repo + 3 scripted PRs, demo video, deck, Unstop submission | `preflight-demo` |
+| **Both** | `obex-demo` repo + 3 scripted PRs, demo video, deck, Unstop submission | `obex-demo` |
 
 ### Mandatory Git, OxCode & PR Workflow (Both Teammates)
 0. **Install & log in to OxCode (required for bonus track):**
@@ -311,7 +311,7 @@ Your job now is to ship the **FastAPI + Postgres API (`api/`)**, the **React Flo
      - **Run page:** Interactive React Flow node-edge graph (`graph.nodes` / `graph.edges`), highlighting attack-path edges in red, showing `graph.blast_radius` & `graph.choke_points`, plus a **"Show Verified Fix"** toggle that switches to the post-fix state (graph turns green, finding counts drop).
    - Deploy `web/` to **Render** (connected to your Render FastAPI URL via `VITE_API_URL`) and test on phone + incognito.
 3. **Wire the Already-Built GitHub Action (`action/`)**
-   - Once Render is live, set `PREFLIGHT_API_URL` and `PREFLIGHT_DASHBOARD_URL` as repository variables on `preflight-demo`—`action/preflight.yml` and `action/post_pr_comment.py` are already built on `main`.
+   - Once Render is live, set `PREFLIGHT_API_URL` and `PREFLIGHT_DASHBOARD_URL` as repository variables on `obex-demo`—`action/preflight.yml` and `action/post_pr_comment.py` are already built on `main`.
 
 **Timeline (hours from 18:00 IST, 11 Dec):**
 | Hours | Goal |
@@ -332,7 +332,7 @@ Your job now is to ship the **FastAPI + Postgres API (`api/`)**, the **React Flo
 ---
 
 ## 12. Pitch and submission checklist
-**3-minute video:** 0:00 problem with a real-feeling story and number -> 0:30 live: open a bad PR, Preflight blocks it -> 1:30 how it works (architecture + verified fix) -> 2:15 impact (cost, runway, no creds) -> 2:45 roadmap.
+**3-minute video:** 0:00 problem with a real-feeling story and number -> 0:30 live: open a bad PR, Obex blocks it -> 1:30 how it works (architecture + verified fix) -> 2:15 impact (cost, runway, no creds) -> 2:45 roadmap.
 
 **Judge-proofing:** state limits honestly (Terraform on AWS only, ~15 resource types, simplified IAM model, price snapshot). Be ready for "why not Checkov/Infracost?" and "what if the AI is wrong?" (answer: AI never decides; fixes are verified).
 
@@ -341,7 +341,7 @@ Your job now is to ship the **FastAPI + Postgres API (`api/`)**, the **React Flo
 ---
 
 ## 13. Fallback idea
-**Khata Copilot** (Local Business & Commerce): photo of a handwritten shop credit ledger -> structured digital ledger -> multilingual UPI payment reminders + cash-flow insights, via a vision LLM. Use only if Preflight stalls badly in the first ~8 hours.
+**Khata Copilot** (Local Business & Commerce): photo of a handwritten shop credit ledger -> structured digital ledger -> multilingual UPI payment reminders + cash-flow insights, via a vision LLM. Use only if Obex stalls badly in the first ~8 hours.
 
 ## Glossary (for quick reference)
 - **IaC / Terraform:** infrastructure described as files; `plan` previews changes, `apply` executes them.

@@ -1,4 +1,4 @@
-# Preflight — Project Progress Log
+# Obex — Project Progress Log
 
 > **For any AI session (Antigravity, Claude Code, OxCode):** Read [README.md](README.md) and this file (`progress.md`) first before writing code. Update this file after every successful push.
 
@@ -50,7 +50,14 @@
 - **New rules** (`engine/analyzers/hardening.py`): `iam-admin-policy`, `unencrypted-rds`, `imdsv1-enabled`. NAT cost trap clears when an `aws_vpc_endpoint` exists (cost assumption drops).
 - **Gemini prompt:** never delete resources + per-rule fix hints. Cache regenerated and committed: all 3 demos verify `4->0`, `6->0` (INR -11,513/mo), `5->0`, reproducible offline.
 - Contract additions are optional fields (`web/src/types.ts` updated). **41/41 pytest.**
-- Not done: real `terraform plan` validation (terraform not installed locally), `preflight-demo` repo.
+- Not done: real `terraform plan` validation (terraform not installed locally), `obex-demo` repo.
+
+### Obex rebrand + UI redesign (branch `feat/ui-redesign`, Person A, 12 Dec 2026)
+- **Renamed Preflight -> Obex** (UI, README, API title, PR comment). Code identifiers (`PreflightResult`, `run_preflight`, `preflight.yml`) intentionally unchanged. New flat logo (`web/public/logo.svg`, `web/src/components/Logo.tsx`).
+- **Old UI discarded.** New stack: Tailwind v4 + shadcn-style primitives (Radix) + motion-free CSS entrance, GSAP ScrollTrigger + Lenis + three.js hero (lazy-loaded), Geist fonts. Direction in `web/DESIGN.md` (built with unslop principles, CC BY 4.0, github.com/heydamir/unslop).
+- **Pages:** Landing (scroll-scrubbed 3D attack path: BLOCKED -> gate -> VERIFIED; static fallback on mobile / reduced motion), Overview (KPIs, runs table with filters, activity), Run (React Flow graph with Show verified fix toggle, findings, cost/runway, verification incl. resources preserved, patch, PR comment), Try it (3 demos + editable Terraform).
+- Verified in a real browser against the local API (landing scroll, overview, run + verified toggle, try). NOT yet checked: dark mode, 375px mobile, Lenis on touch.
+- Project rules added: `CLAUDE.md` (Sonnet default, Opus only when needed) + `.claude/skills/advisor`.
 
 ## 2. What Remains (Next Steps to Win)
 
@@ -58,8 +65,8 @@
    - Deploy `render.yaml` on Render (FastAPI + Render Postgres + React/Vite frontend).
    - Set `GEMINI_API_KEY` on the Render FastAPI service and `VITE_API_URL` on the Render frontend.
    - Verify the live public URL works on **phone + incognito**.
-2. **`preflight-demo` Separate Repo & 3 Live PRs:**
-   - Create `preflight-demo` on GitHub with `.github/workflows/preflight.yml` (from `action/preflight.yml`) and `PREFLIGHT_API_URL` / `PREFLIGHT_DASHBOARD_URL` repo vars.
+2. **`obex-demo` Separate Repo & 3 Live PRs:**
+   - Create `obex-demo` on GitHub with `.github/workflows/preflight.yml` (from `action/preflight.yml`) and `PREFLIGHT_API_URL` / `PREFLIGHT_DASHBOARD_URL` repo vars.
    - Open the 3 scripted PRs (`demo1_attack_path.tf`, `demo2_cost_trap.tf`, `demo3_ai_generated.tf`) and verify PR comments + blocking checks + live Render dashboard links.
 3. **Submission Assets (Due before Hour 46):**
    - Record demo video (`<= 3 min`).
@@ -73,4 +80,4 @@
 - `11 Dec 2026 (22:52 IST)`: Merged PR #1 (`feature/new-changes`, `9aaa5f2`) adding `api/`, `web/`, `render.yaml`, and `tests/test_api.py`.
 - `12 Dec 2026 (00:15 IST)`: Enabled GitHub branch protection on `main` (PR + 1 approval required); verified `33/33` pytest and `web/` Vite build locally; added `progress.md`.
 - `12 Dec 2026 (12:55 IST)`: Merged PR #5 (`fix/demo1-and-ui-polish`, `8817fea`) fixing UI layout bugs, adding Hero landing page + Lenis scroll (`33/33` pytest + `vite build` passing).
-- `12 Dec 2026 (14:16 IST)`: Fixed Bug #1 in `engine/graph.py` so metadata-only IAM actions (`describe*`, `list*`, `head*`, `getbucketlocation*`) do not create attack-path edges; Demo 1 now verifies `1 -> 0` (`PASSED`), **`34/34` pytest passing**. Remaining: Render deploy + `preflight-demo` + video/deck.
+- `12 Dec 2026 (14:16 IST)`: Fixed Bug #1 in `engine/graph.py` so metadata-only IAM actions (`describe*`, `list*`, `head*`, `getbucketlocation*`) do not create attack-path edges; Demo 1 now verifies `1 -> 0` (`PASSED`), **`34/34` pytest passing**. Remaining: Render deploy + `obex-demo` + video/deck.

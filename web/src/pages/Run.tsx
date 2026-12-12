@@ -1,0 +1,183 @@
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, Check } from "lucide-react";
+import * as Switch from "@radix-ui/react-switch";
+import { fetchRun, fetchRunReport, fetchVerifiedRun } from "@/api";
+import type { Finding, PreflightResult } from "@/types";
+import { ObexGraph } from "@/components/graph/ObexGraph";
+import { useTheme } from "@/components/ThemeToggle";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardHeader, State } from "@/components/ui/card";
+import { inr, months } from "@/lib/format";
+
+const SEV = { high: "bad", medium: "warn", low: "neutral" } as const;
+
+function Stat({ label, value, tone }: { label: string; value: string; tone?: "bad" | "good" }) {
+  return (
+    <div>
+      <div className="text-[12px] text-t3">{label}</div>
+      <div className={`tnum mt-1 text-[20px] font-semibold tracking-tight ${tone === "bad" ? "text-bad" : tone === "good" ? "text-good" : ""}`}>{value}</div>
+    </div>
+  );
+}
+
+function CostBar({ low, exp, high }: { low: number; exp: number; high: number }) {
+  const max = Math.max(high, 1);
+  const pct = (n: number) => `${(n / max) * 100}%`;
+  return (
+    <div>
+      <div className="relative h-2 rounded-full bg-sunk" role="img" aria-label={`Monthly cost between ${inr(low)} and ${inr(high)}, expected ${inr(exp)}`}>
+        <div className="absolute inset-y-0 rounded-full bg-warn/30" style={{ left: pct(low), width: `${((high - low) / max) * 100}%` }} />
+        <div className="absolute -top-1 h-4 w-0.5 rounded bg-warn" style={{ left: pct(exp) }} />
+      </div>
+      <div className="tnum mt-2 flex justify-between text-[12px] text-t2"><span>low {inr(low)}</span><span className="text-ink">expected {inr(exp)}</span><span>high {inr(high)}</span></div>
+    </div>
+  );
+}
+
+export function RunPage() {
+  const { runId = "" } = useParams();
+  const [theme] = useTheme();
+  const [run, setRun] = useState<PreflightResult | null>(null);
+  const [verified, setVerified] = useState<PreflightResult | null>(null);
+  const [report, setReport] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [showFix, setShowFix] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  useEffect(() => {
+    setRun(null); setVerified(null); setError(null); setShowFix(false); setSelected(null);
+    fetchRun(runId).then(setRun).catch((e: Error) => setError(e.message));
+    fetchVerifiedRun(runId).then(setVerified);
+    fetchRunReport(runId).then(setReport).catch(() => setReport(null));
+  }, [runId]);
+
+  if (error) return <State kind="error">{error}</State>;
+  if (!run) return <State kind="loading" />;
+
+  const v = run.verification;
+  const active = showFix && verified ? verified : run;
+  const findings: Finding[] = active.findings;
+  const blocked = run.verdict.decision === "block";
+  const selectedFindings = selected ? run.findings.filter((f) => f.resources.includes(selected) || f.path.includes(selected)) : [];
+
+  return (
+    <div className="space-y-4">
+      <Link to="/overview" className="inline-flex items-center gap-1.5 text-[13px] text-t2 hover:text-ink"><ArrowLeft size={14} /> Overview</Link>
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-3">
+            <h1 className="text-[22px] font-semibold tracking-tight"><span className="mono text-[18px]">{run.pr.repo}</span> <span className="text-t3">#{run.pr.number}</span></h1>
+            {blocked ? <Badge tone="bad">Blocked</Badge> : <Badge tone="good">Allowed</Badge>}
+          </div>
+          <p className="mono mt-1 text-[12px] text-t3">{run.pr.sha} · {run.run_id.slice(0, 8)}</p>
+        </div>
+        <div className="flex gap-8">
+          <Stat label="Risk score" value={`${run.verdict.risk_score}/100`} tone={blocked ? "bad" : "good"} />
+          <Stat label="Findings" value={showFix && verified ? `${run.findings.length} → ${verified.findings.length}` : `${run.findings.length}`} />
+          <Stat label="Blast radius" value={`${run.graph.blast_radius}`} />
+        </div>
+      </div>
+
+      <Card>
+        <CardHeader
+          title={run.findings.some((f) => f.path.length > 2) ? "Attack path" : "Resource graph"}
+          aside={
+            <label className="flex items-center gap-2 text-[12px] text-t2">
+              <span className={!verified ? "text-t3" : ""}>Show verified fix</span>
+              <Switch.Root checked={showFix} onCheckedChange={setShowFix} disabled={!verified} className="relative h-5 w-9 cursor-pointer rounded-full bg-line transition-colors duration-150 data-[state=checked]:bg-good disabled:cursor-not-allowed disabled:opacity-50" aria-label="Show verified fix">
+                <Switch.Thumb className="block h-4 w-4 translate-x-0.5 rounded-full bg-surface transition-transform duration-150 data-[state=checked]:translate-x-[18px]" />
+              </Switch.Root>
+            </label>
+          }
+        />
+        <div className="h-[460px] md:h-[560px]">
+          <ObexGraph graph={active.graph} findings={findings} verified={showFix && !!verified} selected={selected} onSelect={setSelected} theme={theme} />
+        </div>
+        <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-[12px] text-t2">
+          {run.graph.choke_points.length > 0 ? (
+            <><span className="text-t3">Cut here:</span>{run.graph.choke_points.slice(0, 3).map((c) => <span key={c} className="mono rounded-control bg-warn/10 px-2 py-0.5 text-warn">{c}</span>)}</>
+          ) : <span className="text-t3">No single edge cuts the path.</span>}
+        </div>
+      </Card>
+
+      <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+        <Card className="min-w-0">
+          <CardHeader title={selected ? `Findings touching ${selected}` : "Findings"} aside={selected ? <button className="cursor-pointer text-[12px] text-t2 hover:text-ink" onClick={() => setSelected(null)}>Clear</button> : undefined} />
+          {(selected ? selectedFindings : run.findings).length === 0 ? (
+            <State kind="empty">No findings.</State>
+          ) : (
+            <ul>
+              {(selected ? selectedFindings : run.findings).map((f) => (
+                <li key={f.id} className="border-b border-line px-4 py-3 last:border-0">
+                  <div className="flex items-center gap-2">
+                    <Badge tone={SEV[f.severity]}>{f.severity}</Badge>
+                    <span className="mono text-[12px] text-t2">{f.rule}</span>
+                    <span className="mono ml-auto text-[11px] text-t3">{f.id}</span>
+                  </div>
+                  <p className="mt-2 text-[13px] leading-relaxed">{f.why}</p>
+                  {f.path.length > 1 && <p className="mono mt-1.5 break-words text-[11px] text-t3">{f.path.join(" → ")}</p>}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader title="Cost and runway" />
+            <div className="space-y-4 p-4">
+              <CostBar low={run.cost.monthly_low} exp={run.cost.monthly_expected} high={run.cost.monthly_high} />
+              <div className="flex gap-8">
+                <Stat label="Runway before" value={months(run.cost.runway_months_before)} />
+                <Stat label="Runway after" value={months(run.cost.runway_months_after)} tone={run.cost.runway_months_after != null && run.cost.runway_months_before != null && run.cost.runway_months_after < run.cost.runway_months_before ? "bad" : undefined} />
+              </div>
+              <ul className="space-y-1 text-[12px] text-t3">{run.cost.assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
+            </div>
+          </Card>
+
+          {v && (
+            <Card>
+              <CardHeader title="Verified fix" aside={v.passed ? <Badge tone="good"><Check size={12} /> Verified</Badge> : <Badge tone="warn">Partial</Badge>} />
+              <div className="space-y-3 p-4 text-[13px]">
+                <div className="flex gap-8">
+                  <Stat label="Findings" value={`${v.findings_before} → ${v.findings_after}`} tone={v.passed ? "good" : undefined} />
+                  <Stat label="Cost change / mo" value={`${v.cost_delta_monthly > 0 ? "+" : ""}${inr(v.cost_delta_monthly)}`} />
+                </div>
+                {v.resources_before ? (
+                  v.resources_removed?.length ? (
+                    <p className="text-bad">Rejected: the patch deleted <span className="mono">{v.resources_removed.join(", ")}</span>.</p>
+                  ) : (
+                    <p className="text-t2">Resources preserved: <span className="tnum text-ink">{v.resources_after}/{v.resources_before}</span></p>
+                  )
+                ) : null}
+              </div>
+            </Card>
+          )}
+        </div>
+      </div>
+
+      {run.ai?.explanation && (
+        <Card>
+          <CardHeader title="Explanation" aside={<span className="text-[12px] text-t3">written by Gemini, decided by rules</span>} />
+          <p className="max-w-3xl p-4 text-[14px] leading-relaxed">{run.ai.explanation}</p>
+        </Card>
+      )}
+
+      {run.ai?.patch_tf?.trim() && (
+        <Card>
+          <CardHeader title="Proposed patch (.tf)" />
+          <pre className="mono max-h-[420px] overflow-auto p-4 text-[12px] leading-relaxed">{run.ai.patch_tf}</pre>
+        </Card>
+      )}
+
+      {report && (
+        <Card>
+          <CardHeader title="Pull request comment" aside={<span className="text-[12px] text-t3">markdown, as posted by the Action</span>} />
+          <pre className="mono max-h-[360px] overflow-auto whitespace-pre-wrap p-4 text-[12px] leading-relaxed text-t2">{report}</pre>
+        </Card>
+      )}
+    </div>
+  );
+}

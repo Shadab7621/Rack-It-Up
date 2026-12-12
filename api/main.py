@@ -1,4 +1,4 @@
-"""FastAPI service exposing Preflight analysis, run history, and verified fix previews."""
+"""FastAPI service exposing Obex analysis, run history, and verified fix previews."""
 
 from __future__ import annotations
 
@@ -34,21 +34,21 @@ DEMO_CATALOG = [
         "title": "Demo 1: Public ALB -> Admin EC2 -> RDS Attack Path",
         "description": "Exposes an internet-facing ALB routing to an EC2 instance with an AdministratorAccess role attached to an unencrypted RDS database.",
         "file": "demo1_attack_path.tf",
-        "pr": {"repo": "org/preflight-demo", "number": 101, "sha": "demo1a7f"},
+        "pr": {"repo": "org/obex-demo", "number": 101, "sha": "demo1a7f"},
     },
     {
         "id": "demo2-cost-trap",
         "title": "Demo 2: Hidden Spend Trap & Startup Runway Hit",
         "description": "Provisions a NAT Gateway, oversized EC2, legacy gp2 volume, and unattached Elastic IP, exceeding budget and shrinking runway.",
         "file": "demo2_cost_trap.tf",
-        "pr": {"repo": "org/preflight-demo", "number": 102, "sha": "demo2c05"},
+        "pr": {"repo": "org/obex-demo", "number": 102, "sha": "demo2c05"},
     },
     {
         "id": "demo3-ai-generated",
         "title": "Demo 3: AI-Generated Terraform Misconfiguration",
         "description": "Looks plausible at a glance but leaks a hardcoded DB password, opens SSH 0.0.0.0/0, makes RDS public, and sets S3 ACL public-read.",
         "file": "demo3_ai_generated.tf",
-        "pr": {"repo": "org/preflight-demo", "number": 103, "sha": "demo3a19"},
+        "pr": {"repo": "org/obex-demo", "number": 103, "sha": "demo3a19"},
     },
 ]
 
@@ -91,7 +91,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="Preflight Gatekeeper API",
+    title="Obex Gatekeeper API",
     description="Deterministic pre-merge cloud security, cost-trap, and verified-fix API.",
     version="0.1.0",
     lifespan=lifespan,
@@ -117,7 +117,7 @@ def health() -> dict[str, str]:
 
 @app.post("/analyze")
 def analyze(req: AnalyzeRequest) -> dict[str, Any]:
-    """Run Preflight on Terraform plan JSON or HCL, persist the run, and return Section 6 JSON + Markdown."""
+    """Run Obex on Terraform plan JSON or HCL, persist the run, and return Section 6 JSON + Markdown."""
     if req.plan is None and not req.tf_text.strip():
         raise HTTPException(
             status_code=422,
