@@ -1,1 +1,1 @@
-"""Preflight FastAPI service and persistence layer."""
+"""Obex FastAPI service and persistence layer."""
