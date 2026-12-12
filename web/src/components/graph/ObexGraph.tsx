@@ -32,9 +32,9 @@ function ObexNode({ data }: NodeProps) {
       <Handle type="target" position={Position.Left} className="!h-1.5 !w-1.5 !border-0 !bg-t3" />
       <div className={`flex items-center gap-1.5 ${iconTone}`}>
         <Icon type={d.resourceType} safe={d.verifiedSafe} />
-        <span className="mono truncate text-[10px] text-t3">{d.resourceType.replace("aws_", "")}</span>
+        <span className="mono truncate text-[11.5px] text-t3">{d.resourceType.replace("aws_", "")}</span>
       </div>
-      <div className="mono mt-1 truncate text-[12px] font-medium text-ink" title={d.address}>{d.label}</div>
+      <div className="mono mt-1 truncate text-[13px] font-medium text-ink" title={d.address}>{d.label}</div>
       <Handle type="source" position={Position.Right} className="!h-1.5 !w-1.5 !border-0 !bg-t3" />
     </div>
   );

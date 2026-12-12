@@ -12,7 +12,7 @@ function useTip() {
     if (r) setTip({ x: e.clientX - r.left, y: e.clientY - r.top, body });
   };
   const view = tip && (
-    <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-control border border-line bg-surface px-2.5 py-1.5 text-[12px] shadow-[0_6px_20px_rgb(0_0_0/0.10)]" style={{ left: tip.x, top: tip.y - 10 }}>
+    <div className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-control border border-line bg-surface px-2.5 py-1.5 text-[13px] shadow-[0_6px_20px_rgb(0_0_0/0.10)]" style={{ left: tip.x, top: tip.y - 10 }}>
       {tip.body}
     </div>
   );
@@ -32,10 +32,10 @@ export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleS
 export function Delta({ now, prev, invert = false, unit = "" }: { now: number; prev: number | undefined; invert?: boolean; unit?: string }) {
   if (prev === undefined) return null;
   const d = now - prev;
-  if (Math.abs(d) < 0.005) return <span className="tnum rounded-control bg-sunk px-1.5 py-0.5 text-[11px] text-t2">no change</span>;
+  if (Math.abs(d) < 0.005) return <span className="tnum rounded-control bg-sunk px-1.5 py-0.5 text-[12.5px] text-t2">no change</span>;
   const good = invert ? d < 0 : d > 0;
   return (
-    <span className={`tnum rounded-control px-1.5 py-0.5 text-[11px] font-medium ${good ? "bg-good/10 text-good" : "bg-bad/10 text-bad"}`}>
+    <span className={`tnum rounded-control px-1.5 py-0.5 text-[12.5px] font-medium ${good ? "bg-good/10 text-good" : "bg-bad/10 text-bad"}`}>
       {d > 0 ? "▲" : "▼"} {Math.abs(Math.round(d * 10) / 10).toLocaleString("en-IN")}{unit}
     </span>
   );
@@ -54,7 +54,7 @@ export function Sparkline({ data, tone = "ink", height = 40, label }: { data: nu
     <div ref={ref} className="relative" onMouseLeave={hide}>
       <svg viewBox={`0 0 ${w} ${height}`} width="100%" height={height} role="img" aria-label={`${label}: ${data.join(", ")}`} preserveAspectRatio="none">
         <path d={`${line} L${pts[pts.length - 1][0]} ${height} L${pts[0][0]} ${height} Z`} fill={color} opacity="0.08" />
-        <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+        <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} style={{ ["--len" as string]: 1, animation: "draw 900ms var(--ease) 150ms both" }} />
         {pts.map((p, i) => (
           <rect key={i} x={p[0] - 8} y={0} width={16} height={height} fill="transparent" onMouseMove={(e) => show(e, <span className="tnum">{label}: <b>{data[i].toLocaleString("en-IN")}</b></span>)} />
         ))}
@@ -78,15 +78,15 @@ export function Donut({ parts, center, sub }: { parts: { label: string; value: n
         {total > 0 && parts.map((p) => {
           const len = (p.value / total) * C;
           const el = (
-            <circle key={p.label} cx="70" cy="70" r={R} fill="none" stroke={p.color} strokeWidth="12" strokeDasharray={`${Math.max(0, len - gap)} ${C}`} strokeDashoffset={-acc} transform="rotate(-90 70 70)" strokeLinecap="round" onMouseMove={(e) => show(e, <span className="tnum">{p.label}: <b>{p.value}</b> ({Math.round((p.value / total) * 100)}%)</span>)} />
+            <circle key={p.label} cx="70" cy="70" r={R} fill="none" stroke={p.color} strokeWidth="12" strokeDasharray={`${Math.max(0, len - gap)} ${C}`} strokeDashoffset={-acc} transform="rotate(-90 70 70)" strokeLinecap="round" className="transition-[stroke-width] duration-150 hover:[stroke-width:15px]" style={{ animation: "draw 800ms var(--ease) both", ["--len" as string]: C }} onMouseMove={(e) => show(e, <span className="tnum">{p.label}: <b>{p.value}</b> ({Math.round((p.value / total) * 100)}%)</span>)} />
           );
           acc += len;
           return el;
         })}
         <text x="70" y="68" textAnchor="middle" className="tnum" fontSize="22" fontWeight="600" fill="var(--ink)">{center}</text>
-        <text x="70" y="86" textAnchor="middle" fontSize="10" fill="var(--t3)">{sub}</text>
+        <text x="70" y="86" textAnchor="middle" fontSize="11.5" fill="var(--t3)">{sub}</text>
       </svg>
-      <ul className="space-y-2 text-[13px]">
+      <ul className="space-y-2 text-[14.5px]">
         {parts.map((p) => (
           <li key={p.label} className="flex items-center gap-2"><span className="h-2 w-2 rounded-full" style={{ background: p.color }} /><span className="text-t2">{p.label}</span><span className="tnum ml-auto pl-4 font-medium">{p.value}</span></li>
         ))}
@@ -102,9 +102,9 @@ export function BarList({ rows, unit = "" }: { rows: { label: string; value: num
   return (
     <ul className="space-y-3">
       {rows.map((r) => (
-        <li key={r.label}>
-          <div className="mb-1 flex items-center justify-between text-[12px]"><span className="mono truncate text-t2">{r.label}</span><span className="tnum font-medium">{r.value}{unit}</span></div>
-          <div className="h-1.5 rounded-full bg-sunk"><div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${(r.value / max) * 100}%`, background: r.tone === "warn" ? "var(--warn)" : r.tone === "neutral" ? "var(--t3)" : "var(--bad)" }} /></div>
+        <li key={r.label} className="gx-wrap">
+          <div className="mb-1 flex items-center justify-between text-[13px]"><span className="mono truncate text-t2">{r.label}</span><span className="tnum font-medium">{r.value}{unit}</span></div>
+          <div className="h-1.5 rounded-full bg-sunk"><div className="gx h-full rounded-full" style={{ ["--i" as string]: rows.indexOf(r), width: `${(r.value / max) * 100}%`, background: r.tone === "warn" ? "var(--warn)" : r.tone === "neutral" ? "var(--t3)" : "var(--bad)" }} /></div>
         </li>
       ))}
     </ul>
@@ -123,16 +123,16 @@ export function RangeBars({ items, fmt }: { items: { label: string; low: number;
     <div ref={ref} className="relative" onMouseLeave={hide}>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label="Monthly cost range per run, low to high, with expected marked">
         {ticks.map((t) => (
-          <g key={t}><line x1={L} x2={W} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" /><text x={L - 8} y={y(t) + 3} textAnchor="end" fontSize="10" fill="var(--t3)" className="tnum">{fmt(t)}</text></g>
+          <g key={t}><line x1={L} x2={W} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" /><text x={L - 8} y={y(t) + 3} textAnchor="end" fontSize="11.5" fill="var(--t3)" className="tnum">{fmt(t)}</text></g>
         ))}
         {items.map((it, i) => {
           const cx = L + step * i + step / 2, bw = Math.min(14, step * 0.45);
           return (
             <g key={i} onMouseMove={(e) => show(e, <div className="tnum"><div className="font-medium">{it.label}</div><div className="text-t2">low {fmt(it.low)}</div><div>expected <b>{fmt(it.exp)}</b></div><div className="text-t2">high {fmt(it.high)}</div></div>)}>
               <rect x={cx - step / 2} y={T} width={step} height={H - T - B} fill="transparent" />
-              <rect x={cx - bw / 2} y={y(it.high)} width={bw} height={Math.max(2, y(it.low) - y(it.high))} rx="4" fill="var(--warn)" opacity="0.28" />
+              <rect x={cx - bw / 2} y={y(it.high)} width={bw} height={Math.max(2, y(it.low) - y(it.high))} rx="4" fill="var(--warn)" opacity="0.28" className="gy" style={{ ["--i" as string]: i }} />
               <rect x={cx - bw / 2 - 2} y={y(it.exp) - 1.5} width={bw + 4} height="3" rx="1.5" fill="var(--warn)" />
-              <text x={cx} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--t3)" className="mono">{it.label}</text>
+              <text x={cx} y={H - 8} textAnchor="middle" fontSize="11.5" fill="var(--t3)" className="mono">{it.label}</text>
             </g>
           );
         })}
@@ -151,17 +151,17 @@ export function PairBars({ items, fmt, beforeLabel, afterLabel }: { items: { lab
   const step = (W - L) / items.length;
   return (
     <div ref={ref} className="relative" onMouseLeave={hide}>
-      <div className="mb-2 flex gap-4 text-[12px] text-t2"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-t3" />{beforeLabel}</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-bad" />{afterLabel}</span></div>
+      <div className="mb-2 flex gap-4 text-[13px] text-t2"><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-t3" />{beforeLabel}</span><span className="flex items-center gap-1.5"><i className="h-2 w-2 rounded-full bg-bad" />{afterLabel}</span></div>
       <svg viewBox={`0 0 ${W} ${H}`} width="100%" role="img" aria-label={`${beforeLabel} versus ${afterLabel} per run`}>
-        {[0, 0.5, 1].map((t) => (<g key={t}><line x1={L} x2={W} y1={y(t * max)} y2={y(t * max)} stroke="var(--line)" /><text x={L - 8} y={y(t * max) + 3} textAnchor="end" fontSize="10" fill="var(--t3)" className="tnum">{fmt(t * max)}</text></g>))}
+        {[0, 0.5, 1].map((t) => (<g key={t}><line x1={L} x2={W} y1={y(t * max)} y2={y(t * max)} stroke="var(--line)" /><text x={L - 8} y={y(t * max) + 3} textAnchor="end" fontSize="11.5" fill="var(--t3)" className="tnum">{fmt(t * max)}</text></g>))}
         {items.map((it, i) => {
           const cx = L + step * i + step / 2, bw = Math.min(10, step * 0.28);
           return (
             <g key={i} onMouseMove={(e) => show(e, <div className="tnum"><div className="font-medium">{it.label}</div><div className="text-t2">{beforeLabel} {fmt(it.before)}</div><div>{afterLabel} <b>{fmt(it.after)}</b></div></div>)}>
               <rect x={cx - step / 2} y={T} width={step} height={H - T - B} fill="transparent" />
-              <rect x={cx - bw - 1} y={y(it.before)} width={bw} height={Math.max(2, y(0) - y(it.before))} rx="3" fill="var(--t3)" opacity="0.55" />
-              <rect x={cx + 1} y={y(it.after)} width={bw} height={Math.max(2, y(0) - y(it.after))} rx="3" fill="var(--bad)" />
-              <text x={cx} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--t3)" className="mono">{it.label}</text>
+              <rect x={cx - bw - 1} y={y(it.before)} width={bw} height={Math.max(2, y(0) - y(it.before))} rx="3" fill="var(--t3)" opacity="0.55" className="gy" style={{ ["--i" as string]: i }} />
+              <rect x={cx + 1} y={y(it.after)} width={bw} height={Math.max(2, y(0) - y(it.after))} rx="3" fill="var(--bad)" className="gy" style={{ ["--i" as string]: i }} />
+              <text x={cx} y={H - 8} textAnchor="middle" fontSize="11.5" fill="var(--t3)" className="mono">{it.label}</text>
             </g>
           );
         })}

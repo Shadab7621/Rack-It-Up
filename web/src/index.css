@@ -1,6 +1,6 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/hanken-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -10,8 +10,8 @@
   --sunk: #efefea;
   --line: #e3e3dc;
   --ink: #14161a;
-  --t2: #4a4e55;
-  --t3: #7b7f87;
+  --t2: #3d4148;
+  --t3: #62666e;
   --focus: #2b59ff;
   --bad: #d2352b;
   --good: #157f4f;
@@ -24,8 +24,8 @@
   --sunk: #1c1f21;
   --line: #26292c;
   --ink: #ecece8;
-  --t2: #a8abb0;
-  --t3: #7a7e85;
+  --t2: #b4b7bc;
+  --t3: #8d9197;
   --focus: #6f8cff;
   --bad: #f0645a;
   --good: #4cc38a;
@@ -43,19 +43,20 @@
   --color-bad: var(--bad);
   --color-good: var(--good);
   --color-warn: var(--warn);
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, monospace;
+  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
   --radius-control: 6px;
   --radius-card: 10px;
 }
 
 html { background: var(--canvas); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
-body { margin: 0; font-size: 14px; line-height: 1.5; }
+body { margin: 0; font-size: 15px; line-height: 1.55; letter-spacing: -0.003em; }
+h1, h2, h3 { letter-spacing: -0.02em; }
 *, *::before, *::after { box-sizing: border-box; border-color: var(--line); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 ::selection { background: color-mix(in srgb, var(--focus) 25%, transparent); }
 .tnum { font-variant-numeric: tabular-nums; }
-.mono { font-family: var(--font-mono); font-feature-settings: "tnum"; }
+.mono { font-family: var(--font-mono); font-feature-settings: "tnum"; letter-spacing: 0; }
 
 /* one entrance on load: short fade + rise, small stagger */
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -71,3 +72,31 @@ body { margin: 0; font-size: 14px; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
 }
+
+/* theme switch: one soft crossfade of colours, only while switching */
+html.theming, html.theming *, html.theming *::before, html.theming *::after {
+  transition: background-color 280ms var(--ease), border-color 280ms var(--ease), color 280ms var(--ease), fill 280ms var(--ease), stroke 280ms var(--ease) !important;
+}
+
+/* cards: faint spotlight that follows the pointer (after React Bits SpotlightCard) */
+.spot { position: relative; transition: border-color 180ms var(--ease), transform 180ms var(--ease); }
+.spot::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 220ms var(--ease);
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--ink) 6%, transparent), transparent 70%); }
+.spot:hover::before { opacity: 1; }
+.spot:hover { border-color: color-mix(in srgb, var(--ink) 22%, var(--line)); }
+.lift:hover { transform: translateY(-2px); }
+
+/* charts grow in */
+@keyframes grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes draw { from { stroke-dashoffset: var(--len, 400); } to { stroke-dashoffset: 0; } }
+.gx { transform-origin: left center; animation: grow-x 700ms var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
+.gy { transform-origin: center bottom; animation: grow-y 700ms var(--ease) both; animation-delay: calc(var(--i, 0) * 60ms + 120ms); }
+
+/* graph in dark mode */
+.react-flow__controls-button svg { fill: currentColor; }
+.react-flow__edge-textbg { fill: var(--surface); }
+.react-flow__edge-text { fill: var(--t3); }
+.react-flow__edge-path { transition: stroke 300ms var(--ease), stroke-width 300ms var(--ease); }
+.react-flow__node { transition: opacity 200ms var(--ease); }
+@keyframes spin-in { from { opacity: 0; transform: rotate(-70deg) scale(0.6); } to { opacity: 1; transform: none; } }

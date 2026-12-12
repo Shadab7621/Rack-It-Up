@@ -128,8 +128,8 @@ export function buildFlowElements(
       },
       labelStyle: {
         fill: isAttackEdge ? palette.bad : allClean ? palette.good : palette.t3,
-        fontSize: 10,
-        fontFamily: "Geist Mono Variable, monospace",
+        fontSize: 11,
+        fontFamily: "JetBrains Mono Variable, monospace",
         fontWeight: 500,
       },
       labelBgStyle: { fill: palette.surface, fillOpacity: 1 },

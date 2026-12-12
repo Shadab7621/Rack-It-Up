@@ -35,8 +35,8 @@ function StaticChain({ fixed }: { fixed: boolean }) {
       {CHAIN.map((n, i) => (
         <li key={n.id} className="flex flex-1 items-center gap-2 sm:flex-col sm:items-stretch">
           <div className={`flex-1 rounded-card border px-3 py-2 transition-colors duration-200 ${i === 0 ? "border-line bg-surface" : fixed ? "border-good/40 bg-good/10" : "border-bad/40 bg-bad/10"}`}>
-            <div className="mono text-[11px] font-medium text-ink">{n.label}</div>
-            <div className="mono text-[10px] text-t3">{n.sub}</div>
+            <div className="mono text-[12.5px] font-medium text-ink">{n.label}</div>
+            <div className="mono text-[11.5px] text-t3">{n.sub}</div>
           </div>
         </li>
       ))}
@@ -107,7 +107,7 @@ export function Landing() {
       <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur-sm">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-5">
           <Link to="/" aria-label="Obex home"><Wordmark /></Link>
-          <nav className="hidden items-center gap-6 text-[13px] text-t2 md:flex">
+          <nav className="hidden items-center gap-6 text-[14.5px] text-t2 md:flex">
             <a href="#how" className="hover:text-ink">How it works</a>
             <a href="#proof" className="hover:text-ink">Proof</a>
             <a href="#compare" className="hover:text-ink">Compare</a>
@@ -134,14 +134,14 @@ export function Landing() {
               <Button asChild size="lg"><Link to="/try">Run it on a demo <ArrowRight size={16} /></Link></Button>
               <Button asChild size="lg" variant="secondary"><Link to="/overview">Open dashboard</Link></Button>
             </div>
-            <div className="mt-8 flex items-center gap-3 text-[13px]" aria-live="polite">
+            <div className="mt-8 flex items-center gap-3 text-[14.5px]" aria-live="polite">
               {fixed ? <Badge tone="good">VERIFIED</Badge> : <Badge tone="bad">BLOCKED</Badge>}
               <span className="mono text-t2 tnum">
                 {fixed ? "4 → 0 findings · 10/10 resources preserved" : "risk 90 · 4 findings · admin role reaches the database"}
               </span>
             </div>
             {mode === "scene" ? (
-              <p className="mt-3 text-[12px] text-t3">Scroll to cut the path and apply the verified fix.</p>
+              <p className="mt-3 text-[13px] text-t3">Scroll to cut the path and apply the verified fix.</p>
             ) : (
               <Button variant="secondary" size="sm" className="mt-4" onClick={() => setFixed((v) => !v)}>
                 {fixed ? "Show the blocked state" : "Apply the verified fix"}
@@ -162,13 +162,13 @@ export function Landing() {
       </section>
 
       <section id="how" className="mx-auto max-w-6xl px-5 py-24">
-        <h2 className="max-w-xl text-[28px] font-semibold leading-tight tracking-tight">Four steps, one blocking check on the PR.</h2>
+        <h2 className="max-w-xl text-[32px] font-semibold leading-tight tracking-tight">Four steps, one blocking check on the PR.</h2>
         <div className="mt-10 grid gap-px overflow-hidden rounded-card border border-line bg-line md:grid-cols-4">
           {STEPS.map(([n, t, d]) => (
             <div key={n} className="bg-surface p-5">
-              <div className="mono text-[12px] text-t3">{n}</div>
+              <div className="mono text-[13px] text-t3">{n}</div>
               <h3 className="mt-3 text-[15px] font-medium">{t}</h3>
-              <p className="mt-2 text-[13px] leading-relaxed text-t2">{d}</p>
+              <p className="mt-2 text-[14.5px] leading-relaxed text-t2">{d}</p>
             </div>
           ))}
         </div>
@@ -176,14 +176,14 @@ export function Landing() {
 
       <section id="proof" className="border-y border-line bg-surface">
         <div className="mx-auto max-w-6xl px-5 py-24">
-          <h2 className="max-w-xl text-[28px] font-semibold leading-tight tracking-tight">Three pull requests, three different ways to get hurt.</h2>
+          <h2 className="max-w-xl text-[32px] font-semibold leading-tight tracking-tight">Three pull requests, three different ways to get hurt.</h2>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
             {DEMOS.map((d) => (
               <Link key={d.id} to={`/try?demo=${d.id}`} className="group flex flex-col rounded-card border border-line bg-canvas p-5 transition-colors duration-150 hover:border-ink/30">
                 <h3 className="text-[15px] font-medium">{d.title}</h3>
-                <p className="mt-2 flex-1 text-[13px] leading-relaxed text-t2">{d.note}</p>
-                <div className="mono mt-5 text-[12px] text-good tnum">{d.stat}</div>
-                <div className="mt-3 inline-flex items-center gap-1 text-[13px] text-t2 group-hover:text-ink">Run it <ArrowRight size={14} /></div>
+                <p className="mt-2 flex-1 text-[14.5px] leading-relaxed text-t2">{d.note}</p>
+                <div className="mono mt-5 text-[13px] text-good tnum">{d.stat}</div>
+                <div className="mt-3 inline-flex items-center gap-1 text-[14.5px] text-t2 group-hover:text-ink">Run it <ArrowRight size={14} /></div>
               </Link>
             ))}
           </div>
@@ -191,9 +191,9 @@ export function Landing() {
       </section>
 
       <section id="compare" className="mx-auto max-w-6xl px-5 py-24">
-        <h2 className="max-w-xl text-[28px] font-semibold leading-tight tracking-tight">Where it sits next to the tools you know.</h2>
+        <h2 className="max-w-xl text-[32px] font-semibold leading-tight tracking-tight">Where it sits next to the tools you know.</h2>
         <div className="mt-10 overflow-x-auto rounded-card border border-line bg-surface">
-          <table className="w-full min-w-[640px] text-left text-[13px]">
+          <table className="w-full min-w-[640px] text-left text-[14.5px]">
             <thead>
               <tr className="border-b border-line text-t3">
                 <th className="px-4 py-3 font-normal"> </th>
@@ -220,13 +220,13 @@ export function Landing() {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-[12px] text-t3">Summarised from each tool's public documentation. Our own side-by-side benchmark on the three demo PRs is in progress.</p>
+        <p className="mt-3 text-[13px] text-t3">Summarised from each tool's public documentation. Our own side-by-side benchmark on the three demo PRs is in progress.</p>
       </section>
 
       <section id="limits" className="border-t border-line bg-surface">
         <div className="mx-auto grid max-w-6xl gap-8 px-5 py-20 md:grid-cols-[1fr_1.2fr]">
-          <h2 className="text-[28px] font-semibold leading-tight tracking-tight">What it does not claim.</h2>
-          <ul className="space-y-3 text-[14px] leading-relaxed text-t2">
+          <h2 className="text-[32px] font-semibold leading-tight tracking-tight">What it does not claim.</h2>
+          <ul className="space-y-3 text-[15px] leading-relaxed text-t2">
             <li>Terraform on AWS only, about fifteen resource types.</li>
             <li>IAM is a model, not a proof: wildcard and service-level matching, not full policy evaluation.</li>
             <li>Prices are a snapshot with a stated range and stated traffic assumptions.</li>
@@ -236,7 +236,7 @@ export function Landing() {
       </section>
 
       <footer className="border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-[13px] text-t3">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-8 text-[14.5px] text-t3">
           <Wordmark className="text-ink" />
           <span>Built for Rack It Up 2026</span>
           <Link to="/overview" className="text-t2 hover:text-ink">Open dashboard</Link>

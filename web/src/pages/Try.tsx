@@ -38,8 +38,8 @@ export function TryPage() {
 
   return (
     <div>
-      <h1 className="text-[22px] font-semibold tracking-tight">Try it</h1>
-      <p className="mt-1 max-w-xl text-[13px] text-t2">Pick a scripted pull request or edit the Terraform. Obex analyses it, drafts a fix and re-checks the fix.</p>
+      <h1 className="text-[26px] font-semibold tracking-tight">Try it</h1>
+      <p className="mt-1 max-w-xl text-[14.5px] text-t2">Pick a scripted pull request or edit the Terraform. Obex analyses it, drafts a fix and re-checks the fix.</p>
 
       {loadError ? (
         <Card className="mt-6"><State kind="error">Cannot reach the API at <span className="mono">{getApiBase()}</span>. {loadError}</State></Card>
@@ -50,16 +50,16 @@ export function TryPage() {
           <div className="space-y-2" role="radiogroup" aria-label="Demo pull requests">
             {demos.map((d) => (
               <button key={d.id} role="radio" aria-checked={d.id === selected?.id} onClick={() => setParams({ demo: d.id })} className={`block w-full cursor-pointer rounded-card border p-4 text-left transition-colors duration-150 ${d.id === selected?.id ? "border-ink bg-surface" : "border-line bg-surface hover:border-ink/30"}`}>
-                <div className="text-[13px] font-medium">{d.title.replace(/^Demo \d: /, "")}</div>
-                <p className="mt-1 text-[12px] leading-relaxed text-t2">{d.description}</p>
+                <div className="text-[14.5px] font-medium">{d.title.replace(/^Demo \d: /, "")}</div>
+                <p className="mt-1 text-[13px] leading-relaxed text-t2">{d.description}</p>
               </button>
             ))}
           </div>
           <Card className="min-w-0">
-            <CardHeader title="main.tf" aside={<span className="mono text-[11px] text-t3">{selected?.pr.repo} #{selected?.pr.number}</span>} />
-            <textarea value={tf} onChange={(e) => setTf(e.target.value)} spellCheck={false} aria-label="Terraform source" className="mono block h-[420px] w-full resize-y bg-transparent p-4 text-[12px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" />
+            <CardHeader title="main.tf" aside={<span className="mono text-[12.5px] text-t3">{selected?.pr.repo} #{selected?.pr.number}</span>} />
+            <textarea value={tf} onChange={(e) => setTf(e.target.value)} spellCheck={false} aria-label="Terraform source" className="mono block h-[420px] w-full resize-y bg-transparent p-4 text-[13px] leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus)]" />
             <div className="flex items-center justify-between gap-3 border-t border-line px-4 py-3">
-              <p className={`text-[12px] ${error ? "text-bad" : "text-t3"}`} aria-live="polite">{error ?? (busy ? "Analysing and verifying the fix. This can take up to 30 seconds." : "Runs on the server. No cloud credentials involved.")}</p>
+              <p className={`text-[13px] ${error ? "text-bad" : "text-t3"}`} aria-live="polite">{error ?? (busy ? "Analysing and verifying the fix. This can take up to 30 seconds." : "Runs on the server. No cloud credentials involved.")}</p>
               <Button onClick={run} disabled={busy || !tf.trim()}>{busy ? "Analysing…" : "Analyse"}</Button>
             </div>
           </Card>
