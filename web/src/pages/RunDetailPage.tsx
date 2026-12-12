@@ -151,7 +151,7 @@ export function RunDetailPage({ theme = "light" }: { theme?: ThemeMode }) {
             <button className="btn btn-sm" onClick={() => void loadRun()}>
               <RefreshCw size={13} /> Retry
             </button>
-            <Link className="btn btn-sm" to="/">
+            <Link className="btn btn-sm" to="/overview">
               <ArrowLeft size={13} /> Back
             </Link>
           </div>
@@ -168,7 +168,7 @@ export function RunDetailPage({ theme = "light" }: { theme?: ThemeMode }) {
       {/* Header */}
       <div className="run-header">
         <div className="run-header-meta">
-          <Link className="btn btn-sm" to="/">
+          <Link className="btn btn-sm" to="/overview">
             <ArrowLeft size={14} /> Overview
           </Link>
           <div>
@@ -265,7 +265,7 @@ export function RunDetailPage({ theme = "light" }: { theme?: ThemeMode }) {
                 edges={edges}
                 nodeTypes={nodeTypes}
                 fitView
-                fitViewOptions={{ padding: 0.24 }}
+                fitViewOptions={{ padding: 0.28 }}
                 onNodeClick={(_, node) =>
                   setSelectedNodeId((prev) => (prev === node.id ? null : node.id))
                 }
@@ -277,16 +277,32 @@ export function RunDetailPage({ theme = "light" }: { theme?: ThemeMode }) {
                 <Background color={theme === "dark" ? "#1e293b" : "#cbd5e1"} gap={20} size={1.2} />
                 <Controls />
                 <MiniMap
+                  position="top-right"
+                  pannable
+                  zoomable
+                  maskColor={theme === "dark" ? "rgba(2, 6, 23, 0.55)" : "rgba(15, 23, 42, 0.08)"}
+                  nodeStrokeWidth={2}
+                  nodeStrokeColor={(n) => {
+                    const d = n.data as { verifiedSafe?: boolean; risk?: string };
+                    if (d?.verifiedSafe) return "#047857";
+                    if (d?.risk === "high") return "#b91c1c";
+                    if (d?.risk === "medium") return "#b45309";
+                    return "#475569";
+                  }}
                   nodeColor={(n) => {
                     const d = n.data as { verifiedSafe?: boolean; risk?: string };
                     if (d?.verifiedSafe) return "#10b981";
                     if (d?.risk === "high") return "#ef4444";
                     if (d?.risk === "medium") return "#f59e0b";
-                    return "#94a3b8";
+                    return "#64748b";
                   }}
                   style={{
-                    background: theme === "dark" ? "#111827" : "#ffffff",
-                    border: theme === "dark" ? "1px solid rgba(148,163,184,0.2)" : "1px solid rgba(15,23,42,0.12)",
+                    width: 148,
+                    height: 92,
+                    borderRadius: 12,
+                    background: theme === "dark" ? "#111827" : "#f8fafc",
+                    border: theme === "dark" ? "1px solid rgba(148,163,184,0.22)" : "1px solid rgba(15,23,42,0.14)",
+                    boxShadow: "0 6px 18px rgba(15, 23, 42, 0.08)",
                   }}
                 />
               </ReactFlow>
@@ -346,9 +362,14 @@ export function RunDetailPage({ theme = "light" }: { theme?: ThemeMode }) {
                 {f.path.length > 0 && (
                   <div className="path-chain">
                     {f.path.map((hop, idx) => (
-                      <span key={`${f.id}-${hop}-${idx}`}>
-                        {idx > 0 ? " → " : ""}
-                        {hop}
+                      <span
+                        key={`${f.id}-${hop}-${idx}`}
+                        style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem" }}
+                      >
+                        {idx > 0 && (
+                          <span style={{ color: "var(--text-muted)", fontWeight: 700 }}>→</span>
+                        )}
+                        <span className="proof-hop danger">{hop}</span>
                       </span>
                     ))}
                   </div>

@@ -69,8 +69,8 @@ export function buildFlowElements(
     columns.set(col, list);
   }
 
-  const colSpacingX = 270;
-  const rowSpacingY = 128;
+  const colSpacingX = 380;
+  const rowSpacingY = 148;
 
   const flowNodes: Node<InfraNodeData>[] = [];
   const sortedCols = Array.from(columns.keys()).sort((a, b) => a - b);
@@ -118,6 +118,7 @@ export function buildFlowElements(
       target: edge.to,
       label: isChoke ? `${edge.label || edge.kind} (choke)` : edge.label || edge.kind,
       animated: isAttackEdge || allClean,
+      zIndex: 20,
       style: {
         stroke,
         strokeWidth: isAttackEdge ? 2.8 : allClean ? 2.1 : 1.75,

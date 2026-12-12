@@ -1,28 +1,40 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import Lenis from "lenis";
 import { Moon, Shield, Sun } from "lucide-react";
 import { checkHealth, getApiBase } from "./api";
+import { useScrollProgress } from "./hooks/useScrollEffects";
+import { HomePage } from "./pages/HomePage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { RunDetailPage } from "./pages/RunDetailPage";
 
-type TabId = "overview" | "simulator" | "history" | "graph";
+type TabId = "home" | "overview" | "simulator" | "history" | "graph";
 export type ThemeMode = "light" | "dark";
 
 function TopNav({
   apiOnline,
   theme,
   onToggleTheme,
+  lenisRef,
 }: {
   apiOnline: boolean | null;
   theme: ThemeMode;
   onToggleTheme: () => void;
+  lenisRef: MutableRefObject<Lenis | null>;
 }) {
+  const scrollProgress = useScrollProgress();
   const location = useLocation();
   const navigate = useNavigate();
   const isRunPage = location.pathname.startsWith("/runs/");
+  const isOverviewPage = location.pathname === "/overview";
 
-  const [selectedOverviewTab, setSelectedOverviewTab] = useState<"overview" | "simulator" | "history">("overview");
-  const activeTab: TabId = isRunPage ? "graph" : selectedOverviewTab;
+  const [overviewSubTab, setOverviewSubTab] = useState<"overview" | "simulator" | "history">("overview");
+
+  const activeTab: TabId = isRunPage
+    ? "graph"
+    : isOverviewPage
+      ? overviewSubTab
+      : "home";
 
   const navRef = useRef<HTMLElement | null>(null);
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
@@ -33,11 +45,12 @@ function TopNav({
   });
 
   useEffect(() => {
-    if (!isRunPage) {
-      if (location.hash === "#simulator") setSelectedOverviewTab("simulator");
-      else if (location.hash === "#history") setSelectedOverviewTab("history");
+    if (isOverviewPage) {
+      if (location.hash === "#simulator") setOverviewSubTab("simulator");
+      else if (location.hash === "#history") setOverviewSubTab("history");
+      else setOverviewSubTab("overview");
     }
-  }, [isRunPage, location.hash]);
+  }, [isOverviewPage, location.hash]);
 
   useLayoutEffect(() => {
     const updatePill = () => {
@@ -56,24 +69,46 @@ function TopNav({
     const ro = new ResizeObserver(updatePill);
     ro.observe(navEl);
     return () => ro.disconnect();
-  }, [activeTab, isRunPage]);
+  }, [activeTab, isRunPage, isOverviewPage]);
 
-  function handleTabClick(tab: "overview" | "simulator" | "history") {
-    setSelectedOverviewTab(tab);
-    if (isRunPage) {
-      navigate(tab === "overview" ? "/" : `/#${tab}`);
-      if (tab === "overview") {
-        setTimeout(() => window.scrollTo({ top: 0, behavior: "smooth" }), 40);
+  function smoothScrollTo(target: number | string) {
+    if (lenisRef.current) {
+      lenisRef.current.scrollTo(target, {
+        offset: typeof target === "string" ? -88 : 0,
+        duration: 1.0,
+      });
+      return;
+    }
+    if (typeof target === "number") {
+      window.scrollTo({ top: target, behavior: "smooth" });
+    } else {
+      document.querySelector(target)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  function handleTabClick(tab: "home" | "overview" | "simulator" | "history") {
+    if (tab === "home") {
+      if (location.pathname !== "/") {
+        navigate("/");
       } else {
-        setTimeout(() => document.getElementById(tab)?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+        smoothScrollTo(0);
+      }
+      return;
+    }
+
+    setOverviewSubTab(tab);
+    if (!isOverviewPage) {
+      navigate(tab === "overview" ? "/overview" : `/overview#${tab}`);
+      if (tab !== "overview") {
+        setTimeout(() => smoothScrollTo(`#${tab}`), 120);
       }
       return;
     }
 
     if (tab === "overview") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      smoothScrollTo(0);
     } else {
-      document.getElementById(tab)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      smoothScrollTo(`#${tab}`);
     }
   }
 
@@ -84,8 +119,7 @@ function TopNav({
           to="/"
           className="brand"
           onClick={() => {
-            setSelectedOverviewTab("overview");
-            window.scrollTo({ top: 0, behavior: "smooth" });
+            if (location.pathname === "/") smoothScrollTo(0);
           }}
         >
           <div className="brand-mark">
@@ -104,6 +138,16 @@ function TopNav({
               opacity: pillStyle.ready ? 1 : 0,
             }}
           />
+          <button
+            type="button"
+            ref={(el) => {
+              tabRefs.current.home = el;
+            }}
+            className={`nav-pill ${activeTab === "home" ? "active" : ""}`}
+            onClick={() => handleTabClick("home")}
+          >
+            Home
+          </button>
           <button
             type="button"
             ref={(el) => {
@@ -170,12 +214,49 @@ function TopNav({
           </div>
         </div>
       </div>
+
+      <div
+        className="scroll-progress-bar"
+        aria-hidden="true"
+        style={{ transform: `scaleX(${scrollProgress})` }}
+      />
     </header>
+  );
+}
+
+function AnimatedRoutes({
+  theme,
+  lenisRef,
+}: {
+  theme: ThemeMode;
+  lenisRef: MutableRefObject<Lenis | null>;
+}) {
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!location.hash) {
+      if (lenisRef.current) {
+        lenisRef.current.scrollTo(0, { immediate: true });
+      } else {
+        window.scrollTo(0, 0);
+      }
+    }
+  }, [location.pathname, location.hash, lenisRef]);
+
+  return (
+    <div key={location.pathname} className="route-transition">
+      <Routes location={location}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/runs/:runId" element={<RunDetailPage theme={theme} />} />
+      </Routes>
+    </div>
   );
 }
 
 export function App() {
   const [apiOnline, setApiOnline] = useState<boolean | null>(null);
+  const lenisRef = useRef<Lenis | null>(null);
   const [theme, setTheme] = useState<ThemeMode>(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem("preflight-theme") : null;
     return saved === "dark" ? "dark" : "light";
@@ -185,6 +266,34 @@ export function App() {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("preflight-theme", theme);
   }, [theme]);
+
+  useEffect(() => {
+    const lenis = new Lenis({
+      duration: 1.15,
+      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
+      smoothWheel: true,
+      prevent: (node) =>
+        Boolean(
+          node.closest?.(".react-flow") ||
+            node.closest?.("textarea") ||
+            node.closest?.("pre")
+        ),
+    });
+    lenisRef.current = lenis;
+
+    let rafId = 0;
+    const raf = (time: number) => {
+      lenis.raf(time);
+      rafId = requestAnimationFrame(raf);
+    };
+    rafId = requestAnimationFrame(raf);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      lenis.destroy();
+      lenisRef.current = null;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -207,13 +316,11 @@ export function App() {
           apiOnline={apiOnline}
           theme={theme}
           onToggleTheme={() => setTheme((prev) => (prev === "dark" ? "light" : "dark"))}
+          lenisRef={lenisRef}
         />
 
         <main style={{ flex: 1 }}>
-          <Routes>
-            <Route path="/" element={<OverviewPage />} />
-            <Route path="/runs/:runId" element={<RunDetailPage theme={theme} />} />
-          </Routes>
+          <AnimatedRoutes theme={theme} lenisRef={lenisRef} />
         </main>
       </div>
     </BrowserRouter>
