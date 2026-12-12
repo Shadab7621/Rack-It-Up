@@ -6,6 +6,7 @@ from typing import Any
 
 from engine.analyzers.attack_paths import analyze_attack_paths
 from engine.analyzers.cost_traps import analyze_cost_traps
+from engine.analyzers.hardening import analyze_hardening
 from engine.analyzers.secrets import analyze_secrets
 from engine.graph import build_graph, compute_choke_points, to_graph_data
 from engine.parser import parse_hcl, parse_plan
@@ -41,6 +42,7 @@ def analyze_resources(
     raw_findings: list[Finding] = []
     raw_findings.extend(analyze_attack_paths(g, resources))
     raw_findings.extend(analyze_secrets(resources))
+    raw_findings.extend(analyze_hardening(resources))
     cost_findings, cost = analyze_cost_traps(resources)
     raw_findings.extend(cost_findings)
 

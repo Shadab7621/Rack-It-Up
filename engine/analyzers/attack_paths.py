@@ -43,7 +43,7 @@ def _find_internet_to_data_paths(
 
     findings: list[Finding] = []
     seen_targets: set[str] = set()
-    for _, path in ranked_paths:
+    for rank, path in ranked_paths:
         target_addr = path[-1]
         if target_addr in seen_targets:
             continue
@@ -64,6 +64,7 @@ def _find_internet_to_data_paths(
                 resources=[p for p in path if p != "internet"],
                 path=path,
                 why=why,
+                exploitability=rank,
             )
         )
     return findings

@@ -1,4 +1,0 @@
-{
-  "explanation": "Removed the hardcoded database password by using a variable and set publicly_accessible to false to secure the database. Restricted SSH access on port 22 in the security group by removing the open CIDR block. Changed the S3 bucket ACL from public-read to private to prevent public exposure.",
-  "patch_tf": "variable \"db_password\" {\n  type      = string\n  sensitive = true\n}\n\nresource \"aws_security_group\" \"api\" {\n  name = \"api-sg\"\n}\n\nresource \"aws_db_instance\" \"app\" {\n  identifier          = \"app-db\"\n  engine              = \"postgres\"\n  instance_class      = \"db.t3.micro\"\n  username            = \"postgres\"\n  password            = var.db_password\n  publicly_accessible = false\n  storage_encrypted   = false\n}\n\nresource \"aws_s3_bucket\" \"uploads\" {\n  bucket = \"startup-user-uploads-prod\"\n  acl    = \"private\"\n}"
-}

@@ -15,6 +15,24 @@ SEVERITY_WEIGHTS: dict[Severity, int] = {
     "low": 5,
 }
 SEVERITY_RANK: dict[Severity, int] = {"low": 1, "medium": 2, "high": 3}
+# Attack paths ranking above this exploitability score weigh more than a flat "high".
+EXPLOIT_BASELINE = 5
+EXPLOIT_WEIGHT = 4
+MAX_FINDING_WEIGHT = 95
+
+
+def finding_weight(f: Finding) -> int:
+    """Severity weight, boosted for highly exploitable attack paths (public entry + admin role...)."""
+    bonus = max(0, f.exploitability - EXPLOIT_BASELINE) * EXPLOIT_WEIGHT
+    return min(MAX_FINDING_WEIGHT, SEVERITY_WEIGHTS[f.severity] + bonus)
+
+
+def combine_risk(weights: list[int]) -> int:
+    """Noisy-OR: independent risks compound but never exceed 100 (no flat saturation)."""
+    safe = 1.0
+    for w in weights:
+        safe *= 1 - w / 100
+    return round((1 - safe) * 100)
 
 
 @dataclass
@@ -68,8 +86,7 @@ def score_and_verdict(
     cfg = cfg or PreflightConfig()
     updated_cost = compute_runway(cost, cfg)
 
-    raw_score = sum(SEVERITY_WEIGHTS[f.severity] for f in findings)
-    risk_score = min(100, raw_score)
+    risk_score = combine_risk([finding_weight(f) for f in findings])
 
     threshold = SEVERITY_RANK[cfg.block_on]
     blocking_reasons = [f.id for f in findings if SEVERITY_RANK[f.severity] >= threshold]

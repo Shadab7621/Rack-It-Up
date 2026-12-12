@@ -44,6 +44,14 @@
 
 ---
 
+### Engine hardening (branch `feat/engine-hardening`, Person A, 12 Dec 2026)
+- **Verifier guard:** `VerificationResult` gains `resources_before/after/removed`; a patch that deletes resources (except an unattached EIP) now FAILS verification. Report shows "Resources preserved: N/N".
+- **Exploitability-aware score:** `Finding.exploitability` feeds `scoring.finding_weight`; risks combine by noisy-OR (Demo 1 35 -> 90, Demo 3 100 -> 93, Demo 2 45 -> 47).
+- **New rules** (`engine/analyzers/hardening.py`): `iam-admin-policy`, `unencrypted-rds`, `imdsv1-enabled`. NAT cost trap clears when an `aws_vpc_endpoint` exists (cost assumption drops).
+- **Gemini prompt:** never delete resources + per-rule fix hints. Cache regenerated and committed: all 3 demos verify `4->0`, `6->0` (INR -11,513/mo), `5->0`, reproducible offline.
+- Contract additions are optional fields (`web/src/types.ts` updated). **41/41 pytest.**
+- Not done: real `terraform plan` validation (terraform not installed locally), `preflight-demo` repo.
+
 ## 2. What Remains (Next Steps to Win)
 
 1. **Render Deployment (30% of Judging Score):**

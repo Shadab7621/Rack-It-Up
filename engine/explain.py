@@ -66,7 +66,15 @@ def explain_findings(
     findings_json = json.dumps([f.model_dump() for f in findings], indent=2)
     prompt = (
         "You are a cloud security engineer reviewing a Terraform PR.\n"
-        "Only fix the listed findings. Do not change anything else.\n"
+        "Only fix the listed findings. Do not change anything else. Never delete or rename any "
+        "resource (patches that remove resources are rejected); fix by changing attributes.\n"
+        "Rule hints: for nat-gateway-cost-trap keep the NAT gateway and ADD an aws_vpc_endpoint "
+        "(Gateway type for S3); for unattached-eip you may delete the unused aws_eip; for "
+        "imdsv1-enabled add metadata_options { http_tokens = \"required\" }; for iam-admin-policy "
+        "replace Action/Resource '*' with least-privilege actions; for unencrypted-rds set "
+        "storage_encrypted = true; for oversized-instance change instance_type to a smaller "
+        "size (e.g. t3.medium); for gp2-instead-of-gp3 set type = \"gp3\"; for "
+        "unbounded-log-retention set retention_in_days = 30.\n"
         "Return a concise plain-language explanation (2-4 sentences) and, if Terraform HCL "
         "is provided, the complete corrected .tf file in `patch_tf`.\n\n"
         f"Findings:\n{findings_json}\n\n"
