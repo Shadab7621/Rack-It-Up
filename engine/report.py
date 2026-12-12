@@ -105,7 +105,9 @@ def render_pr_comment(result: PreflightResult, dashboard_url: str = "") -> str:
         if v.resources_removed:
             lines.append(f"**Rejected:** the patch deleted resources instead of fixing them: `{', '.join(v.resources_removed)}`")
         elif v.resources_before:
-            lines.append(f"**Resources preserved:** `{v.resources_after}/{v.resources_before}`")
+            added = max(0, v.resources_after - v.resources_before)
+            kept = v.resources_before
+            lines.append(f"**Resources preserved:** `{kept}/{kept}`" + (f" (+{added} added by the fix)" if added else ""))
         lines.append("")
 
     if result.ai and result.ai.patch_tf.strip():
