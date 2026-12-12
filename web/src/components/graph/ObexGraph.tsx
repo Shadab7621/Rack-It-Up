@@ -20,21 +20,21 @@ function Icon({ type, safe }: { type: string; safe: boolean }) {
 function ObexNode({ data }: NodeProps) {
   const d = data as InfraNodeData;
   const tone = d.verifiedSafe
-    ? "border-good/50"
+    ? "border-good"
     : d.risk === "high"
-      ? "border-bad/60"
+      ? "border-bad"
       : d.risk === "medium"
-        ? "border-warn/60"
-        : "border-line";
+        ? "border-warn"
+        : "border-[var(--node)]";
   const iconTone = d.verifiedSafe ? "text-good" : d.risk === "high" ? "text-bad" : d.risk === "medium" ? "text-warn" : "text-t3";
   return (
-    <div className={`w-[200px] rounded-card border bg-surface px-3 py-2 transition-colors duration-150 ${tone} ${d.selected ? "ring-2 ring-[var(--focus)]" : ""}`}>
+    <div style={{ transitionDelay: `${d.col * 110}ms` }} className={`w-[200px] rounded-[12px] border-[1.5px] bg-surface px-3.5 py-2.5 shadow-[0_2px_8px_rgb(0_0_0/0.07)] transition-[border-color,box-shadow,transform] duration-500 ${tone} ${d.selected ? "ring-2 ring-[var(--focus)]" : ""}`}>
       <Handle type="target" position={Position.Left} className="!h-1.5 !w-1.5 !border-0 !bg-t3" />
       <div className={`flex items-center gap-1.5 ${iconTone}`}>
         <Icon type={d.resourceType} safe={d.verifiedSafe} />
-        <span className="mono truncate text-[11.5px] text-t3">{d.resourceType.replace("aws_", "")}</span>
+        <span className="mono truncate text-[12px] text-t2">{d.resourceType.replace("aws_", "")}</span>
       </div>
-      <div className="mono mt-1 truncate text-[13px] font-medium text-ink" title={d.address}>{d.label}</div>
+      <div className="mono mt-1 truncate text-[14px] font-semibold text-ink" title={d.address}>{d.label}</div>
       <Handle type="source" position={Position.Right} className="!h-1.5 !w-1.5 !border-0 !bg-t3" />
     </div>
   );
@@ -65,8 +65,8 @@ export function ObexGraph({
       edges={edges}
       nodeTypes={nodeTypes}
       fitView
-      fitViewOptions={{ padding: 0.08, maxZoom: 1 }}
-      onInit={(rf) => { setTimeout(() => rf.fitView({ padding: 0.08, maxZoom: 1 }), 60); }}
+      fitViewOptions={{ padding: 0.03, maxZoom: 1.5 }}
+      onInit={(rf) => { setTimeout(() => rf.fitView({ padding: 0.03, maxZoom: 1.5 }), 60); }}
       minZoom={0.2}
       zoomOnScroll={false}
       preventScrolling={false}
@@ -76,7 +76,7 @@ export function ObexGraph({
       onPaneClick={() => onSelect(null)}
       proOptions={{ hideAttribution: true }}
     >
-      <Background gap={24} size={1} color="var(--line)" />
+      <Background gap={22} size={1.2} color="var(--line)" />
       <Controls showInteractive={false} position="bottom-right" />
     </ReactFlow>
   );

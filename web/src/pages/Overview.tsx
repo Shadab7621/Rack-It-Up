@@ -19,7 +19,7 @@ function Kpi({ i, label, children, sub, delta, spark, tone }: { i: number; label
   return (
     <Card className="rise lift flex flex-col p-5" style={{ ["--i" as string]: i }}>
       <div className="flex items-center justify-between text-[13px] text-t3"><span>{label}</span>{delta}</div>
-      <div className="tnum mt-2 whitespace-nowrap text-[32px] font-semibold leading-none tracking-tight">{children}</div>
+      <div className="tnum mt-3 whitespace-nowrap text-[40px] font-semibold leading-none tracking-tight">{children}</div>
       <div className="mt-1.5 text-[13px] text-t2">{sub}</div>
       <div className="mt-3"><Sparkline data={spark} tone={tone} label={label} /></div>
     </Card>

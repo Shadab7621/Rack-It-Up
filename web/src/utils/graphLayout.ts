@@ -11,6 +11,7 @@ export interface InfraNodeData extends Record<string, unknown> {
   verifiedSafe: boolean;
   inAttackPath: boolean;
   selected: boolean;
+  col: number;
 }
 
 function getColumnForNode(node: GraphNodeData): number {
@@ -72,8 +73,8 @@ export function buildFlowElements(
     columns.set(col, list);
   }
 
-  const colSpacingX = 300;
-  const rowSpacingY = 112;
+  const colSpacingX = 262;
+  const rowSpacingY = 96;
 
   const flowNodes: Node<InfraNodeData>[] = [];
   const sortedCols = Array.from(columns.keys()).sort((a, b) => a - b);
@@ -97,6 +98,7 @@ export function buildFlowElements(
           verifiedSafe: allClean,
           inAttackPath: !allClean && attackNodeSet.has(node.id),
           selected: selectedNodeId === node.id,
+          col,
         },
       });
     });
@@ -113,7 +115,7 @@ export function buildFlowElements(
         ? palette.bad
         : isChoke
           ? palette.warn
-          : palette.line;
+          : palette.t3;
 
     return {
       id: `e-${index}-${edge.from}-${edge.to}`,
@@ -124,7 +126,7 @@ export function buildFlowElements(
       zIndex: 20,
       style: {
         stroke,
-        strokeWidth: isAttackEdge ? 2 : 1.5,
+        strokeWidth: isAttackEdge ? 2.5 : 1.75,
       },
       labelStyle: {
         fill: isAttackEdge ? palette.bad : allClean ? palette.good : palette.t3,

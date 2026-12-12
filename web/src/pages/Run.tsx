@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Check, FileCode2, GitBranch, Gavel, ScanSearch, ShieldCheck, Wand2 } from "lucide-react";
 import * as Switch from "@radix-ui/react-switch";
+import { AnimatePresence, motion } from "motion/react";
+import { CountUp } from "@/components/charts";
 import { fetchRun, fetchRunReport, fetchVerifiedRun } from "@/api";
 import type { Finding, PreflightResult } from "@/types";
 import { ObexGraph } from "@/components/graph/ObexGraph";
@@ -12,11 +14,11 @@ import { inr, months } from "@/lib/format";
 
 const SEV = { high: "bad", medium: "warn", low: "neutral" } as const;
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: "bad" | "good" }) {
+function Stat({ label, value, tone }: { label: string; value: React.ReactNode; tone?: "bad" | "good" }) {
   return (
     <div>
       <div className="text-[13px] text-t3">{label}</div>
-      <div className={`tnum mt-1 text-[22px] font-semibold tracking-tight ${tone === "bad" ? "text-bad" : tone === "good" ? "text-good" : ""}`}>{value}</div>
+      <div className={`tnum mt-1 text-[26px] font-semibold tracking-tight transition-colors duration-500 ${tone === "bad" ? "text-bad" : tone === "good" ? "text-good" : ""}`}>{value}</div>
     </div>
   );
 }
@@ -48,16 +50,22 @@ function Trace({ run }: { run: PreflightResult }) {
     ...(run.ai?.patch_tf?.trim() ? [{ icon: Wand2, title: "Fix drafted", detail: `${patchLines} lines of Terraform from Gemini`, tone: "ink" }] : []),
     ...(v ? [{ icon: ShieldCheck, title: v.passed ? "Fix verified" : "Fix partial", detail: `${v.findings_before} → ${v.findings_after} findings${v.resources_before ? `, ${v.resources_after}/${v.resources_before} resources kept` : ""}`, tone: v.passed ? "good" : "warn" }] : []),
   ];
+  const STEP = 0.32;
   return (
-    <ol className="p-5">
+    <ol className="relative p-5">
+      <span className="absolute left-[33px] top-9 w-px bg-line" style={{ height: `calc(100% - 4.5rem)` }} />
+      <motion.span className="absolute left-[33px] top-9 w-px origin-top bg-ink" style={{ height: `calc(100% - 4.5rem)` }} initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: STEP * (steps.length - 1), ease: "linear", delay: 0.15 }} />
       {steps.map((st, i) => {
-        const c = st.tone === "bad" ? "var(--bad)" : st.tone === "good" ? "var(--good)" : st.tone === "warn" ? "var(--warn)" : "var(--t2)";
+        const c = st.tone === "bad" ? "var(--bad)" : st.tone === "good" ? "var(--good)" : st.tone === "warn" ? "var(--warn)" : "var(--ink)";
+        const last = i === steps.length - 1;
         return (
-          <li key={st.title} className="rise relative flex gap-3 pb-4 last:pb-0" style={{ ["--i" as string]: i }}>
-            {i < steps.length - 1 && <span className="absolute left-[13px] top-7 h-[calc(100%-1.25rem)] w-px bg-line" />}
-            <span className="z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface" style={{ color: c }}><st.icon size={14} strokeWidth={1.75} /></span>
-            <div className="min-w-0 pt-0.5"><div className="text-[14.5px] font-medium">{st.title}</div><div className="text-[13px] text-t2">{st.detail}</div></div>
-          </li>
+          <motion.li key={st.title} className="relative flex gap-3.5 pb-5 last:pb-0" initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.4, delay: 0.15 + i * STEP, ease: [0.2, 0, 0, 1] }}>
+            <motion.span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[1.5px] bg-surface" style={{ color: c }} initial={{ borderColor: "var(--line)", scale: 0.7 }} animate={{ borderColor: c, scale: 1 }} transition={{ duration: 0.35, delay: 0.15 + i * STEP }}>
+              <st.icon size={15} strokeWidth={1.75} />
+              {last && <span className="absolute inset-0 animate-ping rounded-full border opacity-40" style={{ borderColor: c, animationDuration: "2.4s" }} />}
+            </motion.span>
+            <div className="min-w-0 pt-0.5"><div className="text-[15px] font-semibold">{st.title}</div><div className="text-[13.5px] text-t2">{st.detail}</div></div>
+          </motion.li>
         );
       })}
     </ol>
@@ -103,8 +111,8 @@ export function RunPage() {
           <p className="mono mt-1 text-[13px] text-t3">{run.pr.sha} · {run.run_id.slice(0, 8)}</p>
         </div>
         <div className="flex gap-8">
-          <Stat label="Risk score" value={`${run.verdict.risk_score}/100`} tone={blocked ? "bad" : "good"} />
-          <Stat label="Findings" value={showFix && verified ? `${run.findings.length} → ${verified.findings.length}` : `${run.findings.length}`} />
+          <Stat label="Risk score" value={<><CountUp value={showFix && verified ? verified.verdict.risk_score : run.verdict.risk_score} />/100</>} tone={showFix && verified ? (verified.verdict.decision === "block" ? "bad" : "good") : blocked ? "bad" : "good"} />
+          <Stat label="Findings" value={<CountUp value={findings.length} />} tone={showFix && verified && findings.length === 0 ? "good" : undefined} />
           <Stat label="Blast radius" value={`${run.graph.blast_radius}`} />
         </div>
       </div>
@@ -121,7 +129,10 @@ export function RunPage() {
             </label>
           }
         />
-        <div className="h-[460px] md:h-[560px]">
+        <div className="relative h-[480px] overflow-hidden md:h-[620px]">
+          <AnimatePresence>
+            <motion.div key={String(showFix)} className="pointer-events-none absolute inset-y-0 z-10 w-24" style={{ background: `linear-gradient(90deg, transparent, color-mix(in srgb, ${showFix ? "var(--good)" : "var(--bad)"} 22%, transparent), transparent)` }} initial={{ left: "-10%", opacity: 1 }} animate={{ left: "110%", opacity: 0.9 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease: [0.4, 0, 0.2, 1] }} />
+          </AnimatePresence>
           <ObexGraph graph={active.graph} findings={findings} verified={showFix && !!verified} selected={selected} onSelect={setSelected} theme={theme} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-[13px] text-t2">

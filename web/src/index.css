@@ -17,12 +17,16 @@
   --good: #157f4f;
   --warn: #b7790f;
   --ease: cubic-bezier(0.2, 0, 0, 1);
+  --node: #a9acb3;
+  color-scheme: light;
 }
 .dark {
-  --canvas: #0f1011;
-  --surface: #16181a;
-  --sunk: #1c1f21;
-  --line: #26292c;
+  color-scheme: dark;
+  --canvas: #161719;
+  --surface: #212225;
+  --sunk: #2b2c30;
+  --line: #34363b;
+  --node: #5b5f66;
   --ink: #ecece8;
   --t2: #b4b7bc;
   --t3: #8d9197;
@@ -46,7 +50,7 @@
   --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, monospace;
   --radius-control: 6px;
-  --radius-card: 10px;
+  --radius-card: 16px;
 }
 
 html { scroll-behavior: smooth; background: var(--canvas); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
@@ -114,3 +118,16 @@ html.lenis, html.lenis body { scroll-behavior: auto; height: auto; }
 @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes sheen { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .sheen { background: linear-gradient(100deg, var(--ink) 40%, var(--bad) 50%, var(--ink) 60%); background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: sheen 6s linear infinite; }
+
+/* thin, themed scrollbars (no white bars in dark mode) */
+* { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--t3) 45%, transparent) transparent; }
+*::-webkit-scrollbar { width: 10px; height: 10px; }
+*::-webkit-scrollbar-track { background: transparent; }
+*::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--t3) 40%, transparent); border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: color-mix(in srgb, var(--t3) 70%, transparent); background-clip: content-box; }
+*::-webkit-scrollbar-button { display: none; }
+
+/* theme switch: circular reveal from the toggle (View Transitions), crossfade as fallback */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: reveal 650ms var(--ease) both; }
+@keyframes reveal { from { clip-path: circle(0 at var(--tx, 100%) var(--ty, 0)); } to { clip-path: circle(150% at var(--tx, 100%) var(--ty, 0)); } }

@@ -42,18 +42,26 @@ export function Delta({ now, prev, invert = false, unit = "" }: { now: number; p
 }
 
 /* ---------- Sparkline ---------- */
-export function Sparkline({ data, tone = "ink", height = 40, label }: { data: number[]; tone?: "ink" | "bad" | "good" | "warn"; height?: number; label: string }) {
+export function Sparkline({ data, tone = "ink", height = 48, label }: { data: number[]; tone?: "ink" | "bad" | "good" | "warn"; height?: number; label: string }) {
   const { ref, show, hide, view } = useTip();
   if (data.length < 2) return <div style={{ height }} />;
   const w = 200, pad = 3;
   const min = Math.min(...data), max = Math.max(...data), span = max - min || 1;
   const pts = data.map((v, i) => [pad + (i / (data.length - 1)) * (w - 2 * pad), pad + (1 - (v - min) / span) * (height - 2 * pad)] as const);
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join(" ");
+  // smooth curve through the points (Catmull-Rom to Bezier)
+  const line = pts.map((p, i) => {
+    if (i === 0) return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+    const p0 = pts[i - 2] ?? pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] ?? p;
+    const c1 = [p1[0] + (p[0] - p0[0]) / 6, p1[1] + (p[1] - p0[1]) / 6], c2 = [p[0] - (p3[0] - p1[0]) / 6, p[1] - (p3[1] - p1[1]) / 6];
+    return `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
+  }).join(" ");
+  const gid = `sg-${label.replace(/\W/g, "")}`;
   const color = `var(--${tone === "ink" ? "t2" : tone})`;
   return (
     <div ref={ref} className="relative" onMouseLeave={hide}>
       <svg viewBox={`0 0 ${w} ${height}`} width="100%" height={height} role="img" aria-label={`${label}: ${data.join(", ")}`} preserveAspectRatio="none">
-        <path d={`${line} L${pts[pts.length - 1][0]} ${height} L${pts[0][0]} ${height} Z`} fill={color} opacity="0.08" />
+        <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.22" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient></defs>
+        <path d={`${line} L${pts[pts.length - 1][0]} ${height} L${pts[0][0]} ${height} Z`} fill={`url(#${gid})`} style={{ animation: "rise 900ms var(--ease) 300ms both" }} />
         <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} style={{ ["--len" as string]: 1, animation: "draw 900ms var(--ease) 150ms both" }} />
         {pts.map((p, i) => (
           <rect key={i} x={p[0] - 8} y={0} width={16} height={height} fill="transparent" onMouseMove={(e) => show(e, <span className="tnum">{label}: <b>{data[i].toLocaleString("en-IN")}</b></span>)} />
@@ -103,8 +111,8 @@ export function BarList({ rows, unit = "" }: { rows: { label: string; value: num
     <ul className="space-y-3">
       {rows.map((r) => (
         <li key={r.label} className="gx-wrap">
-          <div className="mb-1 flex items-center justify-between text-[13px]"><span className="mono truncate text-t2">{r.label}</span><span className="tnum font-medium">{r.value}{unit}</span></div>
-          <div className="h-1.5 rounded-full bg-sunk"><div className="gx h-full rounded-full" style={{ ["--i" as string]: rows.indexOf(r), width: `${(r.value / max) * 100}%`, background: r.tone === "warn" ? "var(--warn)" : r.tone === "neutral" ? "var(--t3)" : "var(--bad)" }} /></div>
+          <div className="mb-1.5 flex items-center justify-between text-[14px]"><span className="mono truncate text-t2">{r.label}</span><span className="tnum font-medium">{r.value}{unit}</span></div>
+          <div className="h-2.5 rounded-full bg-sunk"><div className="gx h-full rounded-full transition-[filter] duration-200 hover:brightness-110" style={{ ["--i" as string]: rows.indexOf(r), width: `${(r.value / max) * 100}%`, background: r.tone === "warn" ? "var(--warn)" : r.tone === "neutral" ? "var(--t3)" : "var(--bad)" }} /></div>
         </li>
       ))}
     </ul>
@@ -126,12 +134,12 @@ export function RangeBars({ items, fmt }: { items: { label: string; low: number;
           <g key={t}><line x1={L} x2={W} y1={y(t)} y2={y(t)} stroke="var(--line)" strokeWidth="1" /><text x={L - 8} y={y(t) + 3} textAnchor="end" fontSize="11.5" fill="var(--t3)" className="tnum">{fmt(t)}</text></g>
         ))}
         {items.map((it, i) => {
-          const cx = L + step * i + step / 2, bw = Math.min(14, step * 0.45);
+          const cx = L + step * i + step / 2, bw = Math.min(18, step * 0.5);
           return (
             <g key={i} onMouseMove={(e) => show(e, <div className="tnum"><div className="font-medium">{it.label}</div><div className="text-t2">low {fmt(it.low)}</div><div>expected <b>{fmt(it.exp)}</b></div><div className="text-t2">high {fmt(it.high)}</div></div>)}>
               <rect x={cx - step / 2} y={T} width={step} height={H - T - B} fill="transparent" />
-              <rect x={cx - bw / 2} y={y(it.high)} width={bw} height={Math.max(2, y(it.low) - y(it.high))} rx="4" fill="var(--warn)" opacity="0.28" className="gy" style={{ ["--i" as string]: i }} />
-              <rect x={cx - bw / 2 - 2} y={y(it.exp) - 1.5} width={bw + 4} height="3" rx="1.5" fill="var(--warn)" />
+              <rect x={cx - bw / 2} y={y(it.high)} width={bw} height={Math.max(2, y(it.low) - y(it.high))} rx={bw / 2} fill="var(--warn)" opacity="0.3" className="gy" style={{ ["--i" as string]: i }} />
+              <rect x={cx - bw / 2 - 3} y={y(it.exp) - 2} width={bw + 6} height="4" rx="2" fill="var(--warn)" />
               <text x={cx} y={H - 8} textAnchor="middle" fontSize="11.5" fill="var(--t3)" className="mono">{it.label}</text>
             </g>
           );
@@ -159,8 +167,8 @@ export function PairBars({ items, fmt, beforeLabel, afterLabel }: { items: { lab
           return (
             <g key={i} onMouseMove={(e) => show(e, <div className="tnum"><div className="font-medium">{it.label}</div><div className="text-t2">{beforeLabel} {fmt(it.before)}</div><div>{afterLabel} <b>{fmt(it.after)}</b></div></div>)}>
               <rect x={cx - step / 2} y={T} width={step} height={H - T - B} fill="transparent" />
-              <rect x={cx - bw - 1} y={y(it.before)} width={bw} height={Math.max(2, y(0) - y(it.before))} rx="3" fill="var(--t3)" opacity="0.55" className="gy" style={{ ["--i" as string]: i }} />
-              <rect x={cx + 1} y={y(it.after)} width={bw} height={Math.max(2, y(0) - y(it.after))} rx="3" fill="var(--bad)" className="gy" style={{ ["--i" as string]: i }} />
+              <rect x={cx - bw - 1} y={y(it.before)} width={bw} height={Math.max(2, y(0) - y(it.before))} rx={bw / 2} fill="var(--t3)" opacity="0.5" className="gy" style={{ ["--i" as string]: i }} />
+              <rect x={cx + 1} y={y(it.after)} width={bw} height={Math.max(2, y(0) - y(it.after))} rx={bw / 2} fill="var(--bad)" className="gy" style={{ ["--i" as string]: i }} />
               <text x={cx} y={H - 8} textAnchor="middle" fontSize="11.5" fill="var(--t3)" className="mono">{it.label}</text>
             </g>
           );

@@ -6,7 +6,7 @@ import Lenis from "lenis";
 import { ArrowRight, Check, Minus } from "lucide-react";
 import { Wordmark } from "@/components/Logo";
 import { Reveal } from "@/components/Reveal";
-import { motion } from "motion/react";
+import { motion, useInView, useScroll, useTransform, type MotionValue } from "motion/react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CHAIN } from "@/components/hero/chain";
@@ -62,10 +62,30 @@ const STEPS = [
   ["04", "Prove the fix", "Gemini drafts a patch. Obex re-runs the analyzers on it and only calls it fixed at zero findings with no resources deleted."],
 ] as const;
 
+function Dot({ p, at }: { p: MotionValue<number>; at: number }) {
+  const on = useTransform(p, [at - 0.04, at + 0.02], [0, 1]);
+  const bg = useTransform(on, [0, 1], ["var(--surface)", "var(--ink)"]);
+  const bd = useTransform(on, [0, 1], ["var(--line)", "var(--ink)"]);
+  const sc = useTransform(on, [0, 0.6, 1], [1, 1.35, 1]);
+  return <motion.span className="relative z-10 block h-4 w-4 rounded-full border-2" style={{ backgroundColor: bg, borderColor: bd, scale: sc }} />;
+}
+
+function Pips({ n }: { n: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const seen = useInView(ref, { once: true, margin: "-80px" });
+  return (
+    <div ref={ref} className="mt-4 flex items-center gap-1.5" aria-hidden="true">
+      {Array.from({ length: n }).map((_, i) => (
+        <motion.span key={i} className="h-2 flex-1 rounded-full" initial={{ backgroundColor: "var(--bad)" }} animate={seen ? { backgroundColor: "var(--good)" } : {}} transition={{ duration: 0.4, delay: 0.5 + i * 0.18 }} />
+      ))}
+    </div>
+  );
+}
+
 const DEMOS = [
-  { id: "demo1-attack-path", title: "Public ALB to admin role to database", stat: "Score 90, 4 findings to 0", note: "One admin policy turns a web server into a path to your data." },
-  { id: "demo2-cost-trap", title: "NAT gateway and an oversized instance", stat: "INR 11,513 a month saved", note: "Runway shrinks before the first bill arrives. The fix keeps every resource." },
-  { id: "demo3-ai-generated", title: "AI-written Terraform with a quiet mistake", stat: "Score 93, 5 findings to 0", note: "Reads fine in review: hard-coded password, open SSH, public bucket." },
+  { n: 4, id: "demo1-attack-path", title: "Public ALB to admin role to database", stat: "Score 90, 4 findings to 0", note: "One admin policy turns a web server into a path to your data." },
+  { n: 6, id: "demo2-cost-trap", title: "NAT gateway and an oversized instance", stat: "INR 11,513 a month saved", note: "Runway shrinks before the first bill arrives. The fix keeps every resource." },
+  { n: 5, id: "demo3-ai-generated", title: "AI-written Terraform with a quiet mistake", stat: "Score 93, 5 findings to 0", note: "Reads fine in review: hard-coded password, open SSH, public bucket." },
 ] as const;
 
 const ROWS: [string, string, string, string, string][] = [
@@ -76,6 +96,29 @@ const ROWS: [string, string, string, string, string][] = [
   ["Fix that re-checks itself", "No", "No", "No", "Yes"],
 ];
 
+function StepsTrack() {
+  const ref = useRef<HTMLDivElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 0.85", "end 0.55"] });
+  return (
+    <div ref={ref} className="relative mt-14">
+      <div className="absolute left-2 right-2 top-[7px] hidden h-0.5 bg-line md:block" />
+      <motion.div className="absolute left-2 right-2 top-[7px] hidden h-0.5 origin-left bg-ink md:block" style={{ scaleX: scrollYProgress }} />
+      <div className="grid gap-6 md:grid-cols-4">
+        {STEPS.map(([n, t, d], i) => (
+          <motion.div key={n} className="group" initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.6, delay: i * 0.1, ease: [0.2, 0, 0, 1] }}>
+            <div className="hidden md:block"><Dot p={scrollYProgress} at={i / 3 * 0.9} /></div>
+            <div className="mt-5 rounded-card border border-line bg-surface p-6 transition-[transform,border-color] duration-200 group-hover:-translate-y-1 group-hover:border-ink/30">
+              <div className="mono text-[13px] text-t3">{n}</div>
+              <h3 className="mt-3 text-[18px] font-semibold">{t}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-t2">{d}</p>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Landing() {
   const mode = useHeroMode();
   const hero = useRef<HTMLElement>(null);
@@ -83,8 +126,8 @@ export function Landing() {
   const [fixed, setFixed] = useState(false);
 
   useEffect(() => {
-    if (mode !== "scene") return;
-    const lenis = new Lenis({ lerp: 0.085 });
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const lenis = new Lenis({ lerp: 0.075, wheelMultiplier: 0.9 });
     lenisRef = lenis;
     lenis.on("scroll", ScrollTrigger.update);
     const tick = (t: number) => lenis.raf(t * 1000);
@@ -95,7 +138,7 @@ export function Landing() {
       lenis.destroy();
       lenisRef = null;
     };
-  }, [mode]);
+  }, []);
 
   useLayoutEffect(() => {
     if (mode !== "scene" || !hero.current) return;
@@ -105,7 +148,7 @@ export function Landing() {
         start: "top top",
         end: "+=1500",
         pin: true,
-        scrub: true,
+        scrub: 0.8,
         onUpdate: (s) => {
           progress.current = s.progress;
           setFixed(s.progress > 0.62);
@@ -178,15 +221,7 @@ export function Landing() {
 
       <section id="how" className="mx-auto max-w-6xl px-5 py-24">
         <Reveal><h2 className="max-w-xl text-[36px] font-semibold leading-tight tracking-tight">Four steps, one blocking check on the PR.</h2></Reveal>
-        <div className="mt-10 grid gap-px overflow-hidden rounded-card border border-line bg-line md:grid-cols-4">
-          {STEPS.map(([n, t, d], i) => (
-            <motion.div key={n} className="group bg-surface p-6 transition-colors duration-200 hover:bg-sunk" initial={{ opacity: 0, y: 28 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-60px" }} transition={{ duration: 0.6, delay: i * 0.1, ease: [0.2, 0, 0, 1] }}>
-              <div className="mono text-[13px] text-t3 transition-transform duration-300 group-hover:translate-x-1 group-hover:text-ink">{n}</div>
-              <h3 className="mt-3 text-[17px] font-semibold">{t}</h3>
-              <p className="mt-2 text-[15px] leading-relaxed text-t2">{d}</p>
-            </motion.div>
-          ))}
-        </div>
+        <StepsTrack />
       </section>
 
       <section id="proof" className="border-y border-line bg-surface">
@@ -199,6 +234,7 @@ export function Landing() {
                 <h3 className="text-[15px] font-medium">{d.title}</h3>
                 <p className="mt-2 flex-1 text-[14.5px] leading-relaxed text-t2">{d.note}</p>
                 <div className="mono mt-5 text-[13px] text-good tnum">{d.stat}</div>
+                <Pips n={d.n} />
                 <div className="mt-3 inline-flex items-center gap-1 text-[14.5px] text-t2 group-hover:text-ink">Run it <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" /></div>
               </Link>
               </Reveal>

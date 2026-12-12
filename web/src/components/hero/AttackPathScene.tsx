@@ -1,10 +1,27 @@
 import { useEffect, useRef, type MutableRefObject } from "react";
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 
 import { CHAIN } from "./chain";
 
 const GAP = 2.3;
 const GATE_EDGE = 3; // gate sits on the edge between role (3) and db (4)
+
+function icon(kind: number): THREE.CanvasTexture {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const g = cv.getContext("2d")!;
+  g.strokeStyle = "#fff"; g.fillStyle = "#fff"; g.lineWidth = 7; g.lineCap = "round"; g.lineJoin = "round";
+  const circ = (x: number, y: number, r: number, fill = false) => { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); fill ? g.fill() : g.stroke(); };
+  if (kind === 0) { circ(64, 64, 40); g.beginPath(); g.ellipse(64, 64, 18, 40, 0, 0, Math.PI * 2); g.stroke(); g.moveTo(24, 64); g.lineTo(104, 64); g.stroke(); }
+  if (kind === 1) { circ(28, 64, 9, true); circ(100, 30, 9, true); circ(100, 64, 9, true); circ(100, 98, 9, true); g.beginPath(); g.moveTo(37, 64); g.lineTo(91, 64); g.moveTo(34, 58); g.lineTo(92, 33); g.moveTo(34, 70); g.lineTo(92, 95); g.stroke(); }
+  if (kind === 2) { [30, 74].forEach((y) => { g.beginPath(); g.roundRect(22, y, 84, 28, 8); g.stroke(); circ(40, y + 14, 4, true); }); }
+  if (kind === 3) { circ(44, 84, 20); g.beginPath(); g.moveTo(58, 70); g.lineTo(100, 28); g.moveTo(84, 44); g.lineTo(96, 56); g.moveTo(72, 56); g.lineTo(82, 66); g.stroke(); }
+  if (kind === 4) { g.beginPath(); g.ellipse(64, 34, 36, 14, 0, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.moveTo(28, 34); g.lineTo(28, 94); g.moveTo(100, 34); g.lineTo(100, 94); g.moveTo(28, 64); g.quadraticCurveTo(64, 90, 100, 64); g.moveTo(28, 94); g.quadraticCurveTo(64, 120, 100, 94); g.stroke(); }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
 
 const css = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#888";
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -35,9 +52,9 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
     const xs = CHAIN.map((_, i) => (i - 2) * GAP);
     const shapes: THREE.BufferGeometry[] = [
       new THREE.CylinderGeometry(0.62, 0.62, 0.3, 40),
-      new THREE.BoxGeometry(1.5, 0.7, 1.1),
-      new THREE.BoxGeometry(1.1, 1.0, 1.1),
-      new THREE.BoxGeometry(0.8, 1.45, 0.8),
+      new RoundedBoxGeometry(1.5, 0.7, 1.1, 5, 0.12),
+      new RoundedBoxGeometry(1.1, 1.0, 1.1, 5, 0.12),
+      new RoundedBoxGeometry(0.8, 1.45, 0.8, 5, 0.12),
       new THREE.CylinderGeometry(0.62, 0.62, 1.1, 40),
     ];
     const heights = [0.3, 0.7, 1.0, 1.45, 1.1];
@@ -47,6 +64,15 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
       m.position.set(xs[i], heights[i] / 2, 0);
       scene.add(m);
       return m;
+    });
+
+    const sprites = nodes.map((_, i) => {
+      const m = new THREE.SpriteMaterial({ map: icon(i), transparent: true, depthTest: false });
+      const sp = new THREE.Sprite(m);
+      sp.scale.set(0.62, 0.62, 1);
+      sp.renderOrder = 10;
+      scene.add(sp);
+      return sp;
     });
 
     const edgeMats = xs.slice(1).map(() => new THREE.MeshLambertMaterial());
@@ -123,6 +149,7 @@ export function AttackPathScene({ progress }: { progress: MutableRefObject<numbe
       gate.visible = t > 0.38;
 
       nodes.forEach((n, i) => { n.position.y = heights[i] / 2 + Math.sin(time * 1.2 + i * 0.9) * 0.035 * (1 - seg(t, 0.3, 0.5)); });
+      sprites.forEach((sp, i) => { sp.position.set(xs[i], heights[i] + 0.62 + Math.sin(time * 1.4 + i) * 0.05, 0); (sp.material as THREE.SpriteMaterial).color.copy(c.ink); });
       renderer.render(scene, cam);
 
       // labels follow their node on screen
