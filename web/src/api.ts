@@ -47,6 +47,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   throw lastErr;
 }
 
+// Fire-and-forget request that wakes the free-tier API and keeps it from idling out
+// (it sleeps after ~15 min without traffic). Errors are ignored on purpose.
+export function warmApi(): void {
+  fetch(`${API_BASE}/demos`, { cache: "no-store" }).catch(() => undefined);
+}
+
 export function getApiBase(): string {
   return API_BASE;
 }
