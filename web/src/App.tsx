@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { FlaskConical, LayoutDashboard } from "lucide-react";
-import { checkHealth, getApiBase } from "./api";
+import { checkHealth, getApiBase, warmApi } from "./api";
 import { LogoMark } from "./components/Logo";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { CurtainProvider } from "./components/Curtain";
@@ -70,7 +70,16 @@ function Shell() {
   );
 }
 
+const WARM_EVERY_MS = 4 * 60 * 1000;
+
 export function App() {
+  // Wake the API as soon as any page opens (the landing page makes no API call itself),
+  // then ping every 4 minutes so it never idles out while a tab is open.
+  useEffect(() => {
+    warmApi();
+    const id = setInterval(warmApi, WARM_EVERY_MS);
+    return () => clearInterval(id);
+  }, []);
   return (
     <BrowserRouter>
       <CurtainProvider>
