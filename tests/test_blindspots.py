@@ -115,3 +115,39 @@ resource "aws_rds_cluster_instance" "i" {
 }
 '''
     assert _rules(tf) == []
+
+
+def test_secret_in_locals_and_connection_url():
+    r = _rules(FIX.read_text())
+    assert ("hardcoded-secret-attr", ("aws_rds_cluster.ledger_aurora",)) in r
+    assert ("hardcoded-credential-url", ("aws_lambda_function.checkout",)) in r
+
+
+def test_references_and_plain_urls_not_flagged():
+    tf = '''
+locals {
+  name = "app"
+}
+variable "pw" {}
+resource "aws_rds_cluster" "c" {
+  cluster_identifier = local.name
+  master_password = var.pw
+  storage_encrypted = true
+  backup_retention_period = 7
+}
+resource "aws_lambda_function" "f" {
+  function_name = "f"
+  role = "arn:aws:iam::123456789012:role/x"
+  handler = "h"
+  runtime = "python3.12"
+  filename = "f.zip"
+  environment {
+    variables = {
+      DB_HOST = "postgresql://db.internal:5432/app"
+      DB_SECRET_ARN = "arn:aws:secretsmanager:ap-south-1:123456789012:secret:db"
+      DATABASE_URI = "postgresql://app:${var.pw}@db.internal:5432/app"
+    }
+  }
+}
+'''
+    assert _rules(tf) == []

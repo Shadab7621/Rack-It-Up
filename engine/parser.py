@@ -266,10 +266,37 @@ def _extract_hcl_refs(value: Any) -> list[str]:
     return refs
 
 
+_LOCAL_REF_RE = re.compile(r"^\$\{local\.([A-Za-z0-9_-]+)\}$")
+
+
+def _literal_locals(parsed: dict[str, Any]) -> dict[str, str]:
+    """`locals { name = "literal" }` entries whose value is a plain string (no interpolation)."""
+    out: dict[str, str] = {}
+    for block in parsed.get("locals", []) or []:
+        if isinstance(block, dict):
+            for name, val in block.items():
+                if isinstance(val, str) and "${" not in val:
+                    out[name] = val
+    return out
+
+
+def _inline_locals(value: Any, known: dict[str, str]) -> Any:
+    """Replace a whole-value `${local.x}` with its literal so secrets kept in locals are still seen."""
+    if isinstance(value, str):
+        m = _LOCAL_REF_RE.match(value)
+        return known[m.group(1)] if m and m.group(1) in known else value
+    if isinstance(value, list):
+        return [_inline_locals(v, known) for v in value]
+    if isinstance(value, dict):
+        return {k: _inline_locals(v, known) for k, v in value.items()}
+    return value
+
+
 def parse_hcl(tf_text: str) -> list[ParsedResource]:
     """Parse raw Terraform HCL (.tf) text into normalized ParsedResource objects."""
     parsed = hcl2.loads(tf_text)
     resources: list[ParsedResource] = []
+    known_locals = _literal_locals(parsed)
 
     for block in parsed.get("resource", []) or []:
         if not isinstance(block, dict):
@@ -280,6 +307,8 @@ def parse_hcl(tf_text: str) -> list[ParsedResource]:
             for rname, attrs in instances.items():
                 if not isinstance(attrs, dict):
                     continue
+                if known_locals:
+                    attrs = _inline_locals(attrs, known_locals)
                 field_refs: dict[str, list[str]] = {}
                 for field, val in attrs.items():
                     found = _extract_hcl_refs(val)
