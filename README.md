@@ -143,8 +143,8 @@ Terraform on AWS only, about fifteen resource types. IAM is modelled with wildca
 
 ## Roadmap
 
-More analyzers and resource types, predicted-versus-actual cost tracking, a commit-to-alert timeline, and a public benchmark against Checkov, tfsec and Infracost.
+More analyzers and resource types, predicted-versus-actual cost tracking, a commit-to-alert timeline, and a wider benchmark (tfsec, Infracost).
 
 ## More
 
-[`progress.md`](progress.md) is the engineering log. [`web/DESIGN.md`](web/DESIGN.md) is the design system. The UI design method follows [unslop](https://github.com/heydamir/unslop) (CC BY 4.0, Damir Sokolovsky).
+[`docs/BENCHMARK.md`](docs/BENCHMARK.md) compares Obex with Checkov on the three demo plans, with a script to reproduce it. [`progress.md`](progress.md) is the engineering log. [`web/DESIGN.md`](web/DESIGN.md) is the design system. The UI design method follows [unslop](https://github.com/heydamir/unslop) (CC BY 4.0, Damir Sokolovsky).
