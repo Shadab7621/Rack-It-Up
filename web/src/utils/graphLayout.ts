@@ -29,6 +29,11 @@ function inr(why: string): string | null {
   return Number.isFinite(n) ? `INR ${Math.round(n).toLocaleString("en-IN")}/mo` : null;
 }
 
+/** The tidy grid is for plans with nothing connected. When resources are linked, columns keep the edge labels readable. */
+export function usesGrid(graph: GraphData, findings: Finding[]): boolean {
+  return isPlainRun(findings) && graph.edges.length === 0;
+}
+
 /** A run with no route to draw: only cost and hygiene findings. */
 export function isPlainRun(findings: Finding[]): boolean {
   return !findings.some((f) => f.path.length > 2);
@@ -143,6 +148,7 @@ export function buildFlowElements(
   const { verifiedMode, selectedNodeId, palette, baseGraph } = options;
   const baseFindings = options.baseFindings ?? findings;
   const plain = isPlainRun(baseFindings);
+  const grid = plain && (baseGraph ?? graph).edges.length === 0 && graph.edges.length === 0;
   // With no routes to draw, show cost findings on the resources they hit, and show what the fix removed.
   const have = new Set(graph.nodes.map((n) => n.id));
   const ghosts = plain && verifiedMode && baseGraph ? baseGraph.nodes.filter((n) => !have.has(n.id)) : [];
@@ -166,7 +172,7 @@ export function buildFlowElements(
   }
 
   const colSpacingX = COL_SPACING;
-  const rowSpacingY = ROW_SPACING;
+  const rowSpacingY = plain ? ROW_SPACING + 12 : ROW_SPACING;
 
   const flowNodes: Node<InfraNodeData>[] = [];
   const chipsFor = (node: GraphNodeData) => (plain ? nodeChips(node.id, findings, baseFindings, verifiedMode, ghostIds.has(node.id), verifiedMode && !!baseGraph && !baseIds.has(node.id)) : []);
@@ -186,7 +192,7 @@ export function buildFlowElements(
     };
   };
 
-  if (plain) {
+  if (grid) {
     // No routes to draw: a tidy grid, in the order the plan lists the resources (stable between before and after the fix).
     const order = new Map((baseGraph ?? graph).nodes.map((n, i) => [n.id, i]));
     const cols = plainColumns();

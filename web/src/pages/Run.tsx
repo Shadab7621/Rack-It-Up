@@ -7,7 +7,7 @@ import { CountUp } from "@/components/charts";
 import { fetchRun, fetchRunReport, fetchVerifiedRun } from "@/api";
 import type { Finding, PreflightResult } from "@/types";
 import { ObexGraph } from "@/components/graph/ObexGraph";
-import { graphHeight, plainHeight } from "@/utils/graphLayout";
+import { graphHeight, plainHeight, usesGrid } from "@/utils/graphLayout";
 import { PrTimeline } from "@/components/PrTimeline";
 import { useTheme } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
@@ -140,7 +140,7 @@ export function RunPage() {
             </label>
           }
         />
-        <div className="relative overflow-hidden" style={{ height: noPath ? plainHeight(run.graph) : graphHeight(run.graph, verified?.graph) }}>
+        <div className="relative overflow-hidden" style={{ height: usesGrid(run.graph, run.findings) ? plainHeight(run.graph) : graphHeight(run.graph, verified?.graph) }}>
           <AnimatePresence>
             <motion.div key={String(showFix)} className="pointer-events-none absolute inset-y-0 z-10 w-24" style={{ background: `linear-gradient(90deg, transparent, color-mix(in srgb, ${showFix ? "var(--good)" : "var(--bad)"} 22%, transparent), transparent)` }} initial={{ left: "-10%", opacity: 1 }} animate={{ left: "110%", opacity: 0.9 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease: [0.4, 0, 0.2, 1] }} />
           </AnimatePresence>
