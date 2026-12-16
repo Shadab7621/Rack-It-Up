@@ -1,12 +1,12 @@
 databases:
-  - name: preflight-db
+  - name: obex-db
     plan: free
-    databaseName: preflight
-    user: preflight
+    databaseName: obex
+    user: obex
 
 services:
   - type: web
-    name: preflight-api
+    name: obex-api
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt
@@ -15,7 +15,7 @@ services:
     envVars:
       - key: DATABASE_URL
         fromDatabase:
-          name: preflight-db
+          name: obex-db
           property: connectionString
       - key: GEMINI_API_KEY
         sync: false
@@ -25,7 +25,7 @@ services:
         value: "*"
 
   - type: web
-    name: preflight-web
+    name: obex-web
     runtime: static
     buildCommand: cd web && npm install && npm run build
     staticPublishPath: web/dist
