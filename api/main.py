@@ -60,6 +60,7 @@ class AnalyzeRequest(BaseModel):
     tf_text: str = ""
     pr: PRMetadata | None = None
     config_yaml: str | None = None
+    py_files: dict[str, str] = Field(default_factory=dict)  # {path: source} for the Python spend check
     with_ai: bool = True
     max_fix_rounds: int = Field(default=2, ge=0, le=5)
 
@@ -132,6 +133,7 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
             config_yaml=req.config_yaml,
             with_ai=req.with_ai,
             max_fix_rounds=req.max_fix_rounds,
+            py_sources=req.py_files,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

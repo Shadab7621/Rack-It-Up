@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from engine.pipeline import analyze_hcl, analyze_plan
-from engine.schema import PreflightResult, VerificationResult
+from engine.schema import ADVISORY_RULES, PreflightResult, VerificationResult
 
 
 # Deleting an unused resource is a legitimate fix for these rules only.
@@ -21,8 +21,9 @@ def _build_verification(before: PreflightResult, after: PreflightResult) -> Veri
     ids_before, ids_after = _resource_ids(before), _resource_ids(after)
     removable = {r for f in before.findings if f.rule in REMOVABLE_RULES for r in f.resources}
     removed = sorted(ids_before - ids_after - removable)
-    findings_before = len(before.findings)
-    findings_after = len(after.findings)
+    # Advisory findings (app code, plan actions) are not something a Terraform patch can fix.
+    findings_before = sum(1 for f in before.findings if f.rule not in ADVISORY_RULES)
+    findings_after = sum(1 for f in after.findings if f.rule not in ADVISORY_RULES)
     cost_delta = round(after.cost.monthly_expected - before.cost.monthly_expected, 2)
     return VerificationResult(
         findings_before=findings_before,
