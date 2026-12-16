@@ -111,4 +111,4 @@
 
 - 16 Dec 2026, branch feat/audit-fixes: spend check wired into the pipeline/API/Action (py_files); Action collects .tf recursively (root wins on duplicate declarations); destroy/replace guard for stateful resources; `unpriced-resource` warning; attack paths capped at 500 per target; API `.env` path anchored; 7 hardened fixtures (0 Obex findings vs 20 tfsec hygiene results). Suite: 92 tests.
 
-- 16 Dec 2026, branch feat/blindspots: closed 6 evasion gaps from an external review (tests/fixtures/evasive): v5/legacy SG rules, public role trust + `svc:*` wildcards, Aurora cluster/instance, `locals` secrets + credential URLs, DynamoDB PITR, EKS node group + Aurora cost. 29 rules, 106 tests. DynamoDB is always encrypted at rest, so it is checked for PITR, not encryption.
+- 16 Dec 2026, branch feat/blindspots: closed 6 evasion gaps from an external review (tests/fixtures/evasive): v5/legacy SG rules, public role trust + `svc:*` wildcards, Aurora cluster/instance, `locals` secrets + credential URLs, DynamoDB PITR, EKS node group + Aurora cost. 29 rules, 104 tests. DynamoDB is always encrypted at rest, so it is checked for PITR, not encryption.
