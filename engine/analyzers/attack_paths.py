@@ -5,6 +5,7 @@ from __future__ import annotations
 import networkx as nx
 
 from engine.graph import DATA_STORE_TYPES
+from engine.parser import ref_to_address
 from engine.schema import Finding, ParsedResource
 
 SENSITIVE_PORTS = {22, 3389, 5432, 3306}
@@ -125,9 +126,7 @@ def _find_public_s3_buckets(resources: list[ParsedResource]) -> list[Finding]:
             ):
                 for refs in res.references.values():
                     for ref in refs:
-                        parts = ref.split(".")
-                        if len(parts) >= 2:
-                            blocked_buckets.add(f"{parts[0]}.{parts[1]}")
+                        blocked_buckets.add(ref_to_address(ref))
 
     findings: list[Finding] = []
     for res in resources:
