@@ -51,7 +51,7 @@ Run them from the **Try it** page, or in the [demo repo](https://github.com/Shad
 
 ## Rules it checks
 
-`attack-path` · `public-db` · `open-all-ports` · `open-sensitive-port` (SSH, RDP, databases) · `public-s3-bucket` · `s3-no-public-access-block` · `iam-admin-policy` · `unencrypted-rds` · `imdsv1-enabled` · `hardcoded-secret-attr` · `nat-gateway-cost-trap` · `gp2-instead-of-gp3` · `unattached-eip` · `oversized-instance` · `oversized-rds` · `unbounded-log-retention` · `unthrottled-ai-endpoint` (paid-AI endpoints with no cache or rate limit, found with Python `ast`)
+`attack-path` · `public-db` · `open-all-ports` · `open-sensitive-port` (SSH, RDP, databases) · `public-s3-bucket` · `s3-no-public-access-block` · `iam-admin-policy` · `unencrypted-rds` · `imdsv1-enabled` · `hardcoded-secret-attr` · `nat-gateway-cost-trap` · `gp2-instead-of-gp3` · `unattached-eip` · `oversized-instance` · `oversized-rds` · `unbounded-log-retention` · `unthrottled-ai-endpoint` (paid-AI endpoints with no cache or rate limit, found with Python `ast`) · `public-resource-policy` (S3, SQS, SNS, KMS policy open to `*` with no condition) · `lambda-url-no-auth` · `eks-public-endpoint` · `rds-no-backups` · `kms-rotation-disabled`
 
 Team policy rules, off until configured: `region-not-allowed` · `missing-required-tags` · `encryption-required`
 
@@ -139,7 +139,7 @@ Python 3.12, `networkx` (graph and minimum edge cut), `pydantic` (the JSON contr
 
 ## Limits
 
-Terraform on AWS only, about fifteen resource types. IAM is modelled with wildcard and service-level matching, not full policy evaluation. Prices are a snapshot, not a live feed.
+Terraform on AWS only, about twenty resource types. IAM is modelled with wildcard and service-level matching, not full policy evaluation. Prices are a snapshot, not a live feed. Modules, `count` and `for_each` are read from `terraform plan` JSON, which is what the Action uses; pasting raw `.tf` (Try page, CLI) reads one flat file and does not expand modules.
 
 ## Roadmap
 
