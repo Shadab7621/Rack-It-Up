@@ -56,6 +56,8 @@ class PreflightConfig:
     allowed_regions: list[str] = field(default_factory=list)
     required_tags: list[str] = field(default_factory=list)
     require_encryption: bool = False
+    require_flow_logs: bool = False
+    require_audit_trail: bool = False
     ignore_rules: list[str] = field(default_factory=list)
 
     @classmethod
@@ -75,6 +77,8 @@ class PreflightConfig:
             allowed_regions=_str_list(data.get("allowed_regions")),
             required_tags=_str_list(data.get("required_tags")),
             require_encryption=bool(data.get("require_encryption", False)),
+            require_flow_logs=bool(data.get("require_flow_logs", False)),
+            require_audit_trail=bool(data.get("require_audit_trail", False)),
             ignore_rules=_str_list(data.get("ignore_rules")),
         )
 

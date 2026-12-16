@@ -131,6 +131,71 @@ def sg_rule_exposure(res: ParsedResource) -> tuple[str, int | None, int | None] 
     return "any", None, None
 
 
+def _add_compute_edges(
+    g: nx.DiGraph,
+    resources: list[ParsedResource],
+    by_addr: dict[str, ParsedResource],
+    tg_to_lbs: dict[str, set[str]],
+) -> None:
+    """Lambda, API Gateway, ECS and EKS: internet -> entry point -> compute -> IAM role."""
+
+    def refs(res: ParsedResource, field: str) -> list[str]:
+        return [a for a in _all_refs(res, field) if a in by_addr]
+
+    # Code -> the role it runs as
+    for r in resources:
+        if r.type == "aws_lambda_function":
+            for role in refs(r, "role"):
+                g.add_edge(r.address, role, kind="assumes_role", label="execution-role")
+        elif r.type == "aws_ecs_task_definition":
+            for role in refs(r, "task_role_arn"):
+                g.add_edge(r.address, role, kind="assumes_role", label="task-role")
+        elif r.type == "aws_eks_node_group":
+            for role in refs(r, "node_role_arn"):
+                g.add_edge(r.address, role, kind="assumes_role", label="node-role")
+            for cluster in refs(r, "cluster_name"):
+                g.add_edge(cluster, r.address, kind="routes_to", label="nodes")
+        elif r.type == "aws_ecs_service":
+            for task in refs(r, "task_definition"):
+                g.add_edge(r.address, task, kind="routes_to", label="runs")
+            for tg in refs(r, "load_balancer"):
+                for lb in tg_to_lbs.get(tg, ()):
+                    g.add_edge(lb, r.address, kind="routes_to", label="target")
+
+    # Entry points open to the internet
+    for r in resources:
+        a = r.attributes
+        if r.type == "aws_lambda_function_url" and a.get("authorization_type") == "NONE":
+            g.add_edge("internet", r.address, kind="ingress", label="function-url:no-auth")
+            for fn in refs(r, "function_name"):
+                g.add_edge(r.address, fn, kind="routes_to", label="function")
+        elif r.type == "aws_lambda_permission" and a.get("principal") == "*" and not (a.get("source_arn") or a.get("source_account")):
+            for fn in refs(r, "function_name"):
+                g.add_edge("internet", fn, kind="ingress", label="any-principal-invoke")
+        elif r.type == "aws_eks_cluster":
+            vpc = a.get("vpc_config")
+            vpc = vpc[0] if isinstance(vpc, list) and vpc else vpc
+            vpc = vpc if isinstance(vpc, dict) else {}
+            cidrs = vpc.get("public_access_cidrs")
+            if vpc.get("endpoint_public_access") is not False and (not cidrs or "0.0.0.0/0" in cidrs):
+                g.add_edge("internet", r.address, kind="ingress", label="eks-public-api")
+
+    # API Gateway with an unauthenticated method or route -> its integrations -> the function behind them
+    open_apis: set[str] = set()
+    for r in resources:
+        if r.type == "aws_api_gateway_method" and str(r.attributes.get("authorization", "")).upper() == "NONE":
+            open_apis.update(refs(r, "rest_api_id"))
+        elif r.type == "aws_apigatewayv2_route" and str(r.attributes.get("authorization_type", "NONE")).upper() == "NONE":
+            open_apis.update(refs(r, "api_id"))
+    for r in resources:
+        if r.type in ("aws_api_gateway_integration", "aws_apigatewayv2_integration"):
+            apis = refs(r, "rest_api_id") + refs(r, "api_id")
+            if any(api in open_apis for api in apis):
+                g.add_edge("internet", r.address, kind="ingress", label="api-gateway:no-auth")
+                for fn in refs(r, "uri") + refs(r, "integration_uri"):
+                    g.add_edge(r.address, fn, kind="routes_to", label="integration")
+
+
 def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
     """Build a directed graph of network ingress, compute-to-IAM, and IAM-to-data edges."""
     g = nx.DiGraph()
@@ -162,7 +227,7 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
 
     # 2. SG -> attached resources (EC2, RDS, LB)
     for r in resources:
-        for field in ("vpc_security_group_ids", "security_groups"):
+        for field in ("vpc_security_group_ids", "security_groups", "network_configuration"):
             for sg_addr in _all_refs(r, field):
                 if sg_addr in by_addr and by_addr[sg_addr].type == "aws_security_group":
                     g.add_edge(sg_addr, r.address, kind="security_group", label="sg")
@@ -243,6 +308,9 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
                     attached_stmts.append({"Effect": "Allow", "Action": actions, "Resource": "*"})
             for role_addr in _all_refs(r, "role"):
                 role_policies.setdefault(role_addr, []).extend(attached_stmts)
+
+    # 5. Serverless and containers: who can reach the code, and which role the code runs as
+    _add_compute_edges(g, resources, by_addr, tg_to_lbs)
 
     data_stores = [r for r in resources if r.type in DATA_STORE_TYPES]
     for role_addr, stmts in role_policies.items():

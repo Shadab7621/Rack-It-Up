@@ -299,6 +299,24 @@ def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
                     "Anyone can copy its data. Share with named account ids only.",
                 )
             )
+        if res.type == "aws_cloudtrail":
+            gaps = []
+            if attrs.get("enable_logging") is False:
+                gaps.append("logging is switched off")
+            if attrs.get("is_multi_region_trail") is not True:
+                gaps.append("it covers one region only")
+            if attrs.get("enable_log_file_validation") is not True:
+                gaps.append("log file validation is off")
+            if gaps:
+                findings.append(
+                    _finding(
+                        "cloudtrail-weak",
+                        "medium" if attrs.get("enable_logging") is False else "low",
+                        res,
+                        f"CloudTrail {res.address}: {', '.join(gaps)}. A trail that is off, partial or unverifiable "
+                        "cannot be trusted after an incident.",
+                    )
+                )
         if attrs.get("_unexpanded_dynamic"):
             findings.append(
                 _finding(

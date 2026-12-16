@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from engine.parser import ref_to_address
 from engine.scoring import PreflightConfig
 from engine.schema import Finding, ParsedResource
 
@@ -137,6 +138,43 @@ def _enc(res: ParsedResource, kind: str, fix: str) -> Finding:
     )
 
 
+def _logging_findings(resources: list[ParsedResource], cfg: PreflightConfig) -> list[Finding]:
+    """Account-level logging is only knowable from your own policy, so these stay off until configured."""
+    findings: list[Finding] = []
+    if cfg.require_flow_logs:
+        logged = {
+            ref_to_address(r)
+            for res in resources
+            if res.type == "aws_flow_log"
+            for refs in res.references.values()
+            for r in refs
+        }
+        for res in resources:
+            if res.type == "aws_vpc" and res.address not in logged:
+                findings.append(
+                    Finding(
+                        id="",
+                        rule="flow-logs-required",
+                        severity="medium",
+                        resources=[res.address],
+                        path=[res.address],
+                        why=f"VPC {res.address} has no aws_flow_log and policy requires flow logs. Add an aws_flow_log with vpc_id = {res.address}.id.",
+                    )
+                )
+    if cfg.require_audit_trail and not any(r.type == "aws_cloudtrail" for r in resources) and resources:
+        findings.append(
+            Finding(
+                id="",
+                rule="audit-trail-required",
+                severity="medium",
+                resources=[],
+                path=[],
+                why="Policy requires an audit trail but this configuration defines no aws_cloudtrail.",
+            )
+        )
+    return findings
+
+
 def analyze_policy(
     resources: list[ParsedResource],
     cfg: PreflightConfig,
@@ -150,4 +188,5 @@ def analyze_policy(
         findings.extend(_tag_findings(resources, cfg))
     if cfg.require_encryption:
         findings.extend(_encryption_findings(resources))
+    findings.extend(_logging_findings(resources, cfg))
     return findings
