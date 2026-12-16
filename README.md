@@ -37,7 +37,7 @@ v2 is everything added after the first submission, driven by benchmarking Obex a
 - **Spend guard.** Paid-AI endpoints with no cache or rate limit (`unthrottled-ai-endpoint`) are found in the Python files the Action sends.
 - **Modules and policy.** The Action reads child modules, and team policy (allowed regions, required tags, encryption) goes through the same verdict and verifier.
 - **Benchmarks.** Checkov raises 58 findings and tfsec 39 on the three demos, Obex 15. Costs are within ±20% of Infracost. Obex raises 0 findings on 7 hardened configs. See [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
-- **v2 totals: 29 built-in rules (up from 17) and 104 tests (up from 48).**
+- **v2 totals: 29 built-in rules and 104 tests.**
 
 ## How it works
 
