@@ -6,6 +6,7 @@ from typing import Any
 
 from engine.analyzers.attack_paths import analyze_attack_paths
 from engine.analyzers.cost_traps import analyze_cost_traps
+from engine.analyzers.exposure import analyze_exposure
 from engine.analyzers.hardening import analyze_hardening
 from engine.analyzers.policy import analyze_policy
 from engine.analyzers.secrets import analyze_secrets
@@ -46,6 +47,7 @@ def analyze_resources(
     raw_findings.extend(analyze_attack_paths(g, resources))
     raw_findings.extend(analyze_secrets(resources))
     raw_findings.extend(analyze_hardening(resources))
+    raw_findings.extend(analyze_exposure(resources))
     cost_findings, cost = analyze_cost_traps(resources)
     raw_findings.extend(cost_findings)
 
