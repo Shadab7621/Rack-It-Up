@@ -61,7 +61,28 @@ Obex ran on the matching real plans. Reproduce with `python scripts/benchmark_tf
   authentication, performance insights, invalid-header dropping) that Obex does not run.
 - tfsec is in maintenance mode and its team is moving to Trivy.
 
+## Obex vs Infracost
+
+Infracost v0.10.54 (free API key) priced the demo `.tf` files; Obex priced the matching real plans. Both in INR per
+month at Obex's rate of 85 INR per USD. Reproduce with `python scripts/benchmark_infracost.py path/to/infracost`.
+
+| Demo | Infracost | Obex low | Obex expected | Obex high |
+|---|---:|---:|---:|---:|
+| 1. Attack path | 3,422 | 3,096 | 3,096 | 3,794 |
+| 2. Cost trap | 16,784 | 17,120 | 19,691 | 28,616 |
+| 3. AI-generated | 1,312 | 1,055 | 1,055 | 1,055 |
+
+- **Same order of magnitude, Infracost is the price authority.** Obex's expected figure is 9% below Infracost on
+  demo 1, 17% above on demo 2 and 20% below on demo 3. On demo 3 Infracost's figure sits outside Obex's range:
+  Obex's static price table for the database is lower than Infracost's live price list. Prices in Obex are a
+  snapshot, not a live feed.
+- **Demo 2 differs by design.** Infracost prices the NAT Gateway hours but leaves data processing at zero without a
+  usage file, and shows the log group as unpriced. Obex adds a usage-based range for NAT traffic and log ingestion,
+  which is why its expected figure is higher and its high case reaches 28,616.
+- **Different jobs.** Infracost prices a change precisely. Obex uses cost as one input to the merge decision
+  (budget, runway) and names the specific traps (NAT, oversized instance, gp2, idle Elastic IP, unbounded logs).
+  Infracost reports no security findings and no verdict.
+
 ## Not benchmarked
 
-Infracost needs an API key and was not run. It prices a change but does not model attack paths or verify
-fixes. Trivy was not run.
+Trivy was not run.
