@@ -88,7 +88,7 @@ def analyze_hardening(resources: list[ParsedResource]) -> list[Finding]:
                     ),
                 )
             )
-        elif res.type == "aws_db_instance" and res.attributes.get("storage_encrypted") is not True:
+        elif res.type in ("aws_db_instance", "aws_rds_cluster") and res.attributes.get("storage_encrypted") is not True:
             findings.append(
                 Finding(
                     id="",

@@ -6,7 +6,7 @@ from itertools import islice
 
 import networkx as nx
 
-from engine.graph import DATA_STORE_TYPES, sg_rule_exposure
+from engine.graph import DATA_STORE_TYPES, RDS_INSTANCE_TYPES, sg_rule_exposure
 from engine.parser import ref_to_address
 from engine.schema import Finding, ParsedResource
 
@@ -56,7 +56,7 @@ def _find_internet_to_data_paths(
         seen_targets.add(target_addr)
         target_res = by_addr.get(target_addr)
         is_direct = len(path) == 2
-        rule = "public-db" if (is_direct and target_res and target_res.type == "aws_db_instance") else "attack-path"
+        rule = "public-db" if (is_direct and target_res and target_res.type in RDS_INSTANCE_TYPES) else "attack-path"
         why = (
             f"Direct internet exposure to database {target_addr}."
             if rule == "public-db"

@@ -11,7 +11,8 @@ import networkx as nx
 from engine.parser import ref_to_address
 from engine.schema import GraphData, GraphEdge, GraphNode, ParsedResource
 
-DATA_STORE_TYPES = {"aws_db_instance", "aws_s3_bucket"}
+RDS_INSTANCE_TYPES = {"aws_db_instance", "aws_rds_cluster_instance"}
+DATA_STORE_TYPES = {"aws_db_instance", "aws_rds_cluster_instance", "aws_s3_bucket", "aws_dynamodb_table"}
 
 
 def _ref_to_address(ref: str) -> str:
@@ -146,7 +147,7 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
                     if sg_addr in by_addr:
                         g.add_edge("internet", sg_addr, kind="ingress", label=f"0.0.0.0/0:{exposure[0]}")
 
-        elif r.type == "aws_db_instance" and r.attributes.get("publicly_accessible") is True:
+        elif r.type in RDS_INSTANCE_TYPES and r.attributes.get("publicly_accessible") is True:
             port = r.attributes.get("port", 5432)
             g.add_edge("internet", r.address, kind="ingress", label=f"public-db:{port}")
 
@@ -226,8 +227,10 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
                     g.add_edge(role_addr, ds.address, kind="iam_admin", label="*/*")
             else:
                 for ds in data_stores:
-                    if (ds.type == "aws_db_instance" and _has_service_access(action, "rds")) or (
-                        ds.type == "aws_s3_bucket" and _has_service_access(action, "s3")
+                    if (
+                        (ds.type in RDS_INSTANCE_TYPES and _has_service_access(action, "rds"))
+                        or (ds.type == "aws_s3_bucket" and _has_service_access(action, "s3"))
+                        or (ds.type == "aws_dynamodb_table" and _has_service_access(action, "dynamodb"))
                     ):
                         g.add_edge(role_addr, ds.address, kind="iam_access", label="policy")
 

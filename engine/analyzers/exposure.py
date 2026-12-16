@@ -106,7 +106,17 @@ def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
                         "public_access_cidrs or set endpoint_public_access = false.",
                     )
                 )
-        elif res.type == "aws_db_instance" and attrs.get("backup_retention_period") == 0:
+        elif res.type == "aws_dynamodb_table" and _first_block(attrs.get("point_in_time_recovery")).get("enabled") is not True:
+            findings.append(
+                _finding(
+                    "dynamodb-no-pitr",
+                    "low",
+                    res,
+                    f"DynamoDB table {res.address} has no point-in-time recovery, so an accidental delete or "
+                    "bad write cannot be rolled back. Set point_in_time_recovery { enabled = true }.",
+                )
+            )
+        elif res.type in ("aws_db_instance", "aws_rds_cluster") and attrs.get("backup_retention_period") == 0:
             findings.append(
                 _finding(
                     "rds-no-backups",

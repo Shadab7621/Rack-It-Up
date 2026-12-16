@@ -84,3 +84,34 @@ resource "aws_iam_role_policy" "p" {
 }
 '''
     assert _rules(tf) == []
+
+
+def test_aurora_cluster_and_instance():
+    r = _rules(FIX.read_text())
+    assert ("unencrypted-rds", ("aws_rds_cluster.ledger_aurora",)) in r
+    assert ("rds-no-backups", ("aws_rds_cluster.ledger_aurora",)) in r
+    assert ("public-db", ("aws_rds_cluster_instance.ledger_nodes",)) in r
+
+
+def test_dynamodb_pitr_not_encryption():
+    tf = 'resource "aws_dynamodb_table" "t" {\n  name = "t"\n  hash_key = "id"\n}\n'
+    assert _rules(tf) == [("dynamodb-no-pitr", ("aws_dynamodb_table.t",))]
+    ok = tf.replace('hash_key = "id"', 'hash_key = "id"\n  point_in_time_recovery {\n    enabled = true\n  }')
+    assert _rules(ok) == []
+
+
+def test_private_encrypted_aurora_clean():
+    tf = '''
+resource "aws_rds_cluster" "c" {
+  cluster_identifier = "c"
+  engine = "aurora-postgresql"
+  storage_encrypted = true
+  backup_retention_period = 7
+}
+resource "aws_rds_cluster_instance" "i" {
+  cluster_identifier = aws_rds_cluster.c.id
+  instance_class = "db.t3.medium"
+  engine = "aurora-postgresql"
+}
+'''
+    assert _rules(tf) == []
