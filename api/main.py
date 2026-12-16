@@ -24,7 +24,7 @@ from engine.pipeline import analyze_hcl, run_preflight
 from engine.report import render_pr_comment
 from engine.schema import PRMetadata, PreflightResult
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 DEMOS_DIR = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "demos"
 

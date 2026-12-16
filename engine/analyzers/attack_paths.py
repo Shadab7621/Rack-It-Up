@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from itertools import islice
+
 import networkx as nx
 
 from engine.graph import DATA_STORE_TYPES
@@ -9,6 +11,8 @@ from engine.parser import ref_to_address
 from engine.schema import Finding, ParsedResource
 
 SENSITIVE_PORTS = {22, 3389, 5432, 3306}
+# A dense graph has combinatorially many simple paths; the worst ones surface well within this many.
+MAX_PATHS_PER_TARGET = 500
 
 
 def _exploitability_score(g: nx.DiGraph, path: list[str], by_addr: dict[str, ParsedResource]) -> int:
@@ -37,7 +41,8 @@ def _find_internet_to_data_paths(
 
     ranked_paths: list[tuple[int, list[str]]] = []
     for target in targets:
-        for path in nx.all_simple_paths(g, source="internet", target=target, cutoff=7):
+        paths = nx.all_simple_paths(g, source="internet", target=target, cutoff=7)
+        for path in islice(paths, MAX_PATHS_PER_TARGET):
             ranked_paths.append((_exploitability_score(g, path, by_addr), path))
 
     ranked_paths.sort(key=lambda item: (-item[0], len(item[1]), item[1]))
