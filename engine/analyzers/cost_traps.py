@@ -16,6 +16,7 @@ from engine.pricing import (
     USD_TO_INR,
     usd_to_inr,
 )
+from engine.parser import ref_to_address
 from engine.schema import CostEstimate, Finding, ParsedResource
 
 OVERSIZED_PREFIXES = ("xlarge", "2xlarge", "4xlarge", "8xlarge")
@@ -31,9 +32,7 @@ def _referenced_eips(resources: list[ParsedResource]) -> set[str]:
         if res.type == "aws_nat_gateway":
             for refs in res.references.values():
                 for ref in refs:
-                    parts = ref.split(".")
-                    if len(parts) >= 2:
-                        used.add(f"{parts[0]}.{parts[1]}")
+                    used.add(ref_to_address(ref))
     return used
 
 

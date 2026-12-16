@@ -29,25 +29,122 @@ def _extract_refs(node: Any) -> list[str]:
     return refs
 
 
-def _build_config_references(plan: dict[str, Any]) -> dict[str, dict[str, list[str]]]:
-    """Map resource address -> {field_name: [referenced_addresses]} from configuration."""
-    root_resources = (
-        plan.get("configuration", {})
-        .get("root_module", {})
-        .get("resources", [])
-    )
-    by_address: dict[str, dict[str, list[str]]] = {}
-    for res in root_resources:
+_INDEX_RE = re.compile(r"\[[^\]]*\]")
+_RESOURCE_REF_RE = re.compile(
+    r"^((?:module\.[A-Za-z0-9_-]+(?:\[[^\]]*\])?\.)*[a-z][a-z0-9_]*\.[A-Za-z0-9_-]+(?:\[[^\]]*\])?)"
+)
+_NON_RESOURCE_PREFIXES = ("local.", "data.", "path.", "each.", "count.", "self.", "terraform.")
+_MAX_MODULE_DEPTH = 8
+
+
+def strip_index(address: str) -> str:
+    """`module.vpc[0].aws_subnet.p["a"]` -> `module.vpc.aws_subnet.p` (config-level address)."""
+    return _INDEX_RE.sub("", address)
+
+
+def ref_to_address(ref: str) -> str:
+    """Normalize a reference such as `module.net.aws_sg.web["a"].id` to its resource address.
+
+    Keeps the module path and any instance index; drops trailing attribute names.
+    """
+    match = _RESOURCE_REF_RE.match(ref)
+    if match:
+        return match.group(1)
+    parts = ref.split(".")
+    if len(parts) >= 2:
+        return f"{parts[0]}.{parts[1]}"
+    return ref
+
+
+def _resolve_ref(
+    ref: str,
+    module: dict[str, Any],
+    prefix: str,
+    var_map: dict[str, list[str]],
+    depth: int,
+) -> list[str]:
+    """Turn one config reference into fully qualified (module-prefixed) resource references."""
+    if depth > _MAX_MODULE_DEPTH:
+        return []
+    if ref.startswith("var."):
+        return list(var_map.get(ref.split(".")[1], []))
+    if ref.startswith("module."):
+        parts = ref.split(".")
+        if len(parts) < 3:
+            return []
+        name, output = parts[1], parts[2]
+        call = (module.get("module_calls") or {}).get(name)
+        if not call:
+            return []
+        child = call.get("module") or {}
+        child_prefix = f"{prefix}module.{name}."
+        child_vars = _module_call_vars(module, name, prefix, var_map, depth)
+        expr = ((child.get("outputs") or {}).get(output) or {}).get("expression") or {}
+        out: list[str] = []
+        for inner in _extract_refs(expr):
+            out.extend(_resolve_ref(inner, child, child_prefix, child_vars, depth + 1))
+        return out
+    if ref.startswith(_NON_RESOURCE_PREFIXES):
+        return []
+    return [prefix + ref]
+
+
+def _module_call_vars(
+    module: dict[str, Any],
+    name: str,
+    prefix: str,
+    var_map: dict[str, list[str]],
+    depth: int,
+) -> dict[str, list[str]]:
+    """Map a child module's input variables to the references the caller passes in."""
+    call = (module.get("module_calls") or {}).get(name) or {}
+    child_vars: dict[str, list[str]] = {}
+    for vname, expr in (call.get("expressions") or {}).items():
+        refs: list[str] = []
+        for r in _extract_refs(expr):
+            refs.extend(_resolve_ref(r, module, prefix, var_map, depth + 1))
+        if refs:
+            child_vars[vname] = list(dict.fromkeys(refs))
+    return child_vars
+
+
+def _walk_module(
+    module: dict[str, Any],
+    prefix: str,
+    var_map: dict[str, list[str]],
+    out: dict[str, dict[str, list[str]]],
+    depth: int = 0,
+) -> None:
+    if depth > _MAX_MODULE_DEPTH:
+        return
+    for res in module.get("resources", []) or []:
         address = res.get("address")
         if not address:
             continue
-        exprs = res.get("expressions", {}) or {}
         field_refs: dict[str, list[str]] = {}
-        for field, expr in exprs.items():
-            refs = _extract_refs(expr)
-            if refs:
-                field_refs[field] = list(dict.fromkeys(refs))
-        by_address[address] = field_refs
+        for field, expr in (res.get("expressions") or {}).items():
+            resolved: list[str] = []
+            for r in _extract_refs(expr):
+                resolved.extend(_resolve_ref(r, module, prefix, var_map, depth))
+            if resolved:
+                field_refs[field] = list(dict.fromkeys(resolved))
+        out[prefix + address] = field_refs
+    for name, call in (module.get("module_calls") or {}).items():
+        child = (call or {}).get("module") or {}
+        child_vars = _module_call_vars(module, name, prefix, var_map, depth)
+        _walk_module(child, f"{prefix}module.{name}.", child_vars, out, depth + 1)
+
+
+def _build_config_references(plan: dict[str, Any]) -> dict[str, dict[str, list[str]]]:
+    """Map config-level resource address -> {field_name: [referenced addresses]}.
+
+    Walks the root module and every child module. Child-module addresses carry their
+    `module.<name>.` prefix, and references to module inputs/outputs are followed so edges
+    that cross a module boundary survive.
+    """
+    root = plan.get("configuration", {}).get("root_module", {}) or {}
+    by_address: dict[str, dict[str, list[str]]] = {}
+    _walk_module(root, "", {}, by_address)
     return by_address
 
 
@@ -55,6 +152,7 @@ def parse_plan(plan_data: dict[str, Any]) -> list[ParsedResource]:
     """Convert a parsed `terraform show -json` dict into a list of ParsedResource."""
     config_refs = _build_config_references(plan_data)
     resources: list[ParsedResource] = []
+    instances_by_base: dict[str, list[str]] = {}
 
     for rc in plan_data.get("resource_changes", []):
         change = rc.get("change") or {}
@@ -67,6 +165,8 @@ def parse_plan(plan_data: dict[str, Any]) -> list[ParsedResource]:
         if not isinstance(after, dict):
             after = {}
 
+        base = strip_index(address)
+        instances_by_base.setdefault(base, []).append(address)
         resources.append(
             ParsedResource(
                 address=address,
@@ -74,11 +174,36 @@ def parse_plan(plan_data: dict[str, Any]) -> list[ParsedResource]:
                 name=rc.get("name", ""),
                 actions=actions,
                 attributes=after,
-                references=config_refs.get(address, {}),
+                references=config_refs.get(base, {}),
             )
         )
 
+    for res in resources:
+        res.references = {
+            field: _expand_instances(refs, instances_by_base)
+            for field, refs in res.references.items()
+        }
+
     return resources
+
+
+def _expand_instances(refs: list[str], instances_by_base: dict[str, list[str]]) -> list[str]:
+    """Replace config-level references with the concrete instance addresses in the plan.
+
+    `aws_sg.web` becomes `aws_sg.web["a"]` and `aws_sg.web["b"]` when the plan uses for_each;
+    a reference to one instance is kept as that instance.
+    """
+    out: list[str] = []
+    for ref in refs:
+        full = ref_to_address(ref)
+        base = strip_index(full)
+        if full != base and full in instances_by_base.get(base, []):
+            out.append(full)
+        elif base in instances_by_base:
+            out.extend(instances_by_base[base])
+        else:
+            out.append(full)
+    return list(dict.fromkeys(out))
 
 
 def parse_plan_file(path: str | Path) -> list[ParsedResource]:

@@ -95,3 +95,4 @@
 - `11 Dec 2026`: repo, engine, analyzers, verifier, Gemini explain, CLI, MCP, Action, architecture diagram.
 - `11-12 Dec 2026`: API, dashboard v1, `render.yaml`, branch protection on `main`.
 - `12 Dec 2026`: PR #7 engine hardening, PR #8 real-plan validation and patch normalisation, PR #9 Obex rebrand and UI redesign (landing hero, dashboard, motion, dark mode), render deploy, PR #11 status-check fix.
+- `16 Dec 2026` (semi-final round): parser follows child modules, module inputs/outputs and `count`/`for_each` instance addresses (`tests/test_modules.py`).

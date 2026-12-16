@@ -8,17 +8,15 @@ from typing import Any
 
 import networkx as nx
 
+from engine.parser import ref_to_address
 from engine.schema import GraphData, GraphEdge, GraphNode, ParsedResource
 
 DATA_STORE_TYPES = {"aws_db_instance", "aws_s3_bucket"}
 
 
 def _ref_to_address(ref: str) -> str:
-    """Normalize a Terraform reference like 'aws_security_group.web.id' -> 'aws_security_group.web'."""
-    parts = ref.split(".")
-    if len(parts) >= 2:
-        return f"{parts[0]}.{parts[1]}"
-    return ref
+    """Normalize 'aws_security_group.web.id' -> 'aws_security_group.web' (module/index aware)."""
+    return ref_to_address(ref)
 
 
 def _all_refs(res: ParsedResource, field: str | None = None) -> list[str]:
