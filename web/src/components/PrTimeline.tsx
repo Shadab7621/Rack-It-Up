@@ -16,10 +16,13 @@ export function PrTimeline({ repo, number, runId }: { repo: string; number: numb
     fetchRuns()
       .then((all) => {
         if (!live) return;
-        const same = all
+        const sorted = all
           .filter((r) => r.pr.repo === repo && r.pr.number === number)
           .sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? ""));
-        setRuns(same);
+        // One entry per commit: re-running the same sha (e.g. on the Try page) keeps only the latest run.
+        const bySha = new Map<string, RunSummary>();
+        for (const r of sorted) bySha.set(r.pr.sha, r);
+        setRuns([...bySha.values()]);
       })
       .catch(() => live && setRuns([]));
     return () => {
@@ -32,14 +35,14 @@ export function PrTimeline({ repo, number, runId }: { repo: string; number: numb
   return (
     <Card>
       <CardHeader title="Pull request timeline" aside={<span className="tnum text-[13px] text-t3">{runs.length} commits checked</span>} />
-      <ol className="flex flex-col gap-3 p-5 md:flex-row md:items-stretch md:gap-2">
+      <ol className="flex flex-col gap-3 p-5 md:flex-row md:items-stretch md:gap-2 md:overflow-x-auto">
         {runs.map((r, i) => {
           const blocked = r.verdict.decision === "block";
           const here = r.run_id === runId;
           const prev = i > 0 ? runs[i - 1] : null;
           const dropped = prev ? prev.verdict.risk_score - r.verdict.risk_score : 0;
           return (
-            <li key={r.run_id} className="flex min-w-0 flex-1 flex-col gap-3 md:flex-row md:items-center">
+            <li key={r.run_id} className="flex min-w-0 flex-1 flex-col gap-3 md:min-w-[200px] md:flex-row md:items-center">
               <Link
                 to={`/runs/${r.run_id}`}
                 aria-current={here ? "page" : undefined}
