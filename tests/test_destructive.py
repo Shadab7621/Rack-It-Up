@@ -30,3 +30,12 @@ def test_ignore_rules_and_approved():
     assert not [x for x in analyze_plan(_plan(["delete", "create"]), config_yaml=cfg).findings if x.rule == "stateful-replacement"]
     r = analyze_plan(_plan(["delete", "create"]), config_yaml="approved: true\n")
     assert r.verdict.decision == "allow"
+
+
+def test_unpriced_instance_type_warns_but_absent_does_not():
+    def plan(attrs):
+        return {"resource_changes": [{"address": "aws_instance.a", "type": "aws_instance", "name": "a",
+                                      "change": {"actions": ["create"], "after": attrs}}], "configuration": {}}
+    assert any(f.rule == "unpriced-resource" for f in analyze_plan(plan({"instance_type": "x9.weird"})).findings)
+    assert not any(f.rule == "unpriced-resource" for f in analyze_plan(plan({"instance_type": "t3.micro"})).findings)
+    assert not any(f.rule == "unpriced-resource" for f in analyze_plan(plan({})).findings)
