@@ -33,7 +33,7 @@ The AI never decides. It explains and drafts; the engine blocks and re-checks.
 1. A developer opens a PR that changes `*.tf`.
 2. A GitHub Action runs `terraform plan` with dummy credentials and sends the plan JSON and the Terraform source to the Obex API.
 3. The **parser** turns the plan into resources and the **graph builder** connects them (internet, security groups, load balancers, instances, IAM roles, data stores).
-4. **Analyzers** raise findings: attack paths, cost traps, hard-coded secrets, IAM and encryption hardening.
+4. **Analyzers** raise findings: attack paths, cost traps, hard-coded secrets (including passwords kept in `locals` and credentials inside connection URLs), IAM and encryption hardening, risky destroys and replacements, and unthrottled paid-AI endpoints.
 5. The **verdict engine** scores risk and cost and decides `block` or `allow`.
 6. If the PR is risky, **Gemini** writes a plain-language explanation and a `.tf` patch.
 7. The **verifier** applies the patch, re-runs the analyzers, and checks that findings dropped to zero and no resource was deleted. Up to two repair rounds if not.
@@ -82,9 +82,13 @@ cd web && npm install && npm run dev                   # http://localhost:5173
 **Tests**
 
 ```bash
-python -m pytest -q                                    # 48 tests
+python -m pytest -q                                    # 104 tests
 cd web && npm run build
 ```
+
+## Benchmark
+
+On the three demo plans Checkov raises 58 failed checks and tfsec 39, while Obex reports 15 findings, each tied to a path, a cost or a verified fix. Costs are within ±20% of Infracost (INR 3,096, 19,691 and 1,055 a month against 3,422, 16,784 and 1,312). On seven hardened configs Obex raises 0 findings. A deliberately evasive file with `locals`, Aurora, DynamoDB, `aws_vpc_security_group_ingress_rule` and a public IAM trust policy scores 98 and blocks. Details and the commands to reproduce are in [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
 
 The three demos run offline: their Gemini output is cached in `engine/cache/`. Without a `GEMINI_API_KEY`, anything new falls back to deterministic explanations.
 
@@ -116,11 +120,11 @@ Policy findings go through the same deterministic verdict and the same verifier,
 
 ```
 engine/       parser, graph, analyzers, scoring, Gemini explain, verifier, report, CLI, MCP
-  analyzers/  attack_paths, cost_traps, secrets, hardening, spend_guard
+  analyzers/  attack_paths, cost_traps, secrets, hardening, exposure, destructive, spend_guard
 api/          FastAPI app and SQLAlchemy storage (Postgres or SQLite)
 web/          React, Vite, TypeScript dashboard and landing page
 action/       GitHub Action workflow and PR-comment script
-docs/         architecture diagram
+docs/         architecture diagram and benchmark
 tests/        unit tests and real terraform-plan fixtures
 render.yaml   Render Blueprint: API, Postgres and static site
 ```
@@ -139,12 +143,12 @@ Python 3.12, `networkx` (graph and minimum edge cut), `pydantic` (the JSON contr
 
 ## Limits
 
-Terraform on AWS only, about twenty resource types. IAM is modelled with wildcard and service-level matching, not full policy evaluation. Prices are a snapshot, not a live feed. Modules, `count` and `for_each` are read from `terraform plan` JSON, which is what the Action uses; pasting raw `.tf` (Try page, CLI) reads one flat file and does not expand modules.
+Terraform on AWS only. It covers EC2, ALB, RDS (instances and Aurora clusters), S3, IAM, EKS, DynamoDB, Lambda, SQS, SNS, KMS and the common network and logging resources, and flags a resource type it cannot price as `unpriced-resource`. IAM is modelled with wildcard and service-level matching, not full policy evaluation. Prices are a snapshot, not a live feed. Modules, `count` and `for_each` are read from `terraform plan` JSON, which is what the Action uses; pasting raw `.tf` (Try page, CLI) reads one flat file and does not expand modules.
 
 ## Roadmap
 
-More analyzers and resource types, predicted-versus-actual cost tracking, a commit-to-alert timeline, and a wider benchmark (Trivy).
+More analyzers and resource types, predicted-versus-actual cost tracking, a commit-to-alert timeline, and a larger public benchmark corpus, more clouds beyond AWS, and SARIF output.
 
 ## More
 
-[`docs/BENCHMARK.md`](docs/BENCHMARK.md) compares Obex with Checkov on the three demo plans, with a script to reproduce it. [`progress.md`](progress.md) is the engineering log. [`web/DESIGN.md`](web/DESIGN.md) is the design system. The UI design method follows [unslop](https://github.com/heydamir/unslop) (CC BY 4.0, Damir Sokolovsky).
+[`docs/BENCHMARK.md`](docs/BENCHMARK.md) compares Obex with Checkov, tfsec and Infracost on the three demo plans, and checks it for false positives on seven hardened configs, with scripts to reproduce it. [`progress.md`](progress.md) is the engineering log. [`web/DESIGN.md`](web/DESIGN.md) is the design system. The UI design method follows [unslop](https://github.com/heydamir/unslop) (CC BY 4.0, Damir Sokolovsky).
