@@ -11,7 +11,8 @@ import networkx as nx
 from engine.parser import ref_to_address
 from engine.schema import GraphData, GraphEdge, GraphNode, ParsedResource
 
-DATA_STORE_TYPES = {"aws_db_instance", "aws_s3_bucket"}
+RDS_INSTANCE_TYPES = {"aws_db_instance", "aws_rds_cluster_instance"}
+DATA_STORE_TYPES = {"aws_db_instance", "aws_rds_cluster_instance", "aws_s3_bucket", "aws_dynamodb_table"}
 
 
 def _ref_to_address(ref: str) -> str:
@@ -96,6 +97,31 @@ def _sg_public_ports(res: ParsedResource) -> list[str]:
     return ports
 
 
+def sg_rule_exposure(res: ParsedResource) -> tuple[str, int | None, int | None] | None:
+    """For a standalone ingress rule (provider v5 or legacy), return (label, from, to) if open to the world.
+
+    Handles `aws_vpc_security_group_ingress_rule` (cidr_ipv4/cidr_ipv6, ip_protocol) and
+    `aws_security_group_rule` with type = "ingress" (cidr_blocks). Returns None when not public.
+    """
+    a = res.attributes
+    if res.type == "aws_vpc_security_group_ingress_rule":
+        public = a.get("cidr_ipv4") == "0.0.0.0/0" or a.get("cidr_ipv6") == "::/0"
+        proto = str(a.get("ip_protocol", ""))
+    elif res.type == "aws_security_group_rule" and a.get("type") == "ingress":
+        public = "0.0.0.0/0" in (a.get("cidr_blocks") or []) or "::/0" in (a.get("ipv6_cidr_blocks") or [])
+        proto = str(a.get("protocol", ""))
+    else:
+        return None
+    if not public:
+        return None
+    from_p, to_p = a.get("from_port"), a.get("to_port")
+    if proto == "-1" or (from_p in (0, None) and to_p in (0, 65535, None) and proto in ("-1", "all")):
+        return "all", 0, 65535
+    if isinstance(from_p, int) and isinstance(to_p, int):
+        return (str(from_p) if from_p == to_p else f"{from_p}-{to_p}"), from_p, to_p
+    return "any", None, None
+
+
 def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
     """Build a directed graph of network ingress, compute-to-IAM, and IAM-to-data edges."""
     g = nx.DiGraph()
@@ -114,15 +140,14 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
             for port in _sg_public_ports(r):
                 g.add_edge("internet", r.address, kind="ingress", label=f"0.0.0.0/0:{port}")
 
-        elif r.type == "aws_security_group_rule" and r.attributes.get("type") == "ingress":
-            cidrs = r.attributes.get("cidr_blocks") or []
-            if "0.0.0.0/0" in cidrs:
-                port = r.attributes.get("from_port", "any")
+        elif r.type in ("aws_security_group_rule", "aws_vpc_security_group_ingress_rule"):
+            exposure = sg_rule_exposure(r)
+            if exposure:
                 for sg_addr in _all_refs(r, "security_group_id"):
                     if sg_addr in by_addr:
-                        g.add_edge("internet", sg_addr, kind="ingress", label=f"0.0.0.0/0:{port}")
+                        g.add_edge("internet", sg_addr, kind="ingress", label=f"0.0.0.0/0:{exposure[0]}")
 
-        elif r.type == "aws_db_instance" and r.attributes.get("publicly_accessible") is True:
+        elif r.type in RDS_INSTANCE_TYPES and r.attributes.get("publicly_accessible") is True:
             port = r.attributes.get("port", 5432)
             g.add_edge("internet", r.address, kind="ingress", label=f"public-db:{port}")
 
@@ -202,8 +227,10 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
                     g.add_edge(role_addr, ds.address, kind="iam_admin", label="*/*")
             else:
                 for ds in data_stores:
-                    if (ds.type == "aws_db_instance" and _has_service_access(action, "rds")) or (
-                        ds.type == "aws_s3_bucket" and _has_service_access(action, "s3")
+                    if (
+                        (ds.type in RDS_INSTANCE_TYPES and _has_service_access(action, "rds"))
+                        or (ds.type == "aws_s3_bucket" and _has_service_access(action, "s3"))
+                        or (ds.type == "aws_dynamodb_table" and _has_service_access(action, "dynamodb"))
                     ):
                         g.add_edge(role_addr, ds.address, kind="iam_access", label="policy")
 

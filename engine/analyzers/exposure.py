@@ -67,6 +67,21 @@ def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
                     "so anyone on the internet can use it. Name the principals or add a Condition.",
                 )
             )
+        elif res.type == "aws_iam_role" and any(
+            s.get("Effect", "Allow") == "Allow"
+            and _principal_is_everyone(s.get("Principal"))
+            and not s.get("Condition")
+            for s in _parse_policy_doc(attrs.get("assume_role_policy"))
+        ):
+            findings.append(
+                _finding(
+                    "iam-public-trust",
+                    "high",
+                    res,
+                    f"IAM role {res.address} can be assumed by any AWS account (Principal \"*\" with no Condition). "
+                    "Name the trusted account or add an sts:ExternalId or aws:PrincipalOrgID condition.",
+                )
+            )
         elif res.type == "aws_lambda_function_url" and attrs.get("authorization_type") == "NONE":
             findings.append(
                 _finding(
@@ -91,7 +106,17 @@ def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
                         "public_access_cidrs or set endpoint_public_access = false.",
                     )
                 )
-        elif res.type == "aws_db_instance" and attrs.get("backup_retention_period") == 0:
+        elif res.type == "aws_dynamodb_table" and _first_block(attrs.get("point_in_time_recovery")).get("enabled") is not True:
+            findings.append(
+                _finding(
+                    "dynamodb-no-pitr",
+                    "low",
+                    res,
+                    f"DynamoDB table {res.address} has no point-in-time recovery, so an accidental delete or "
+                    "bad write cannot be rolled back. Set point_in_time_recovery { enabled = true }.",
+                )
+            )
+        elif res.type in ("aws_db_instance", "aws_rds_cluster") and attrs.get("backup_retention_period") == 0:
             findings.append(
                 _finding(
                     "rds-no-backups",

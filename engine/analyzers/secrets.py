@@ -21,12 +21,28 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("anthropic-key", re.compile(r"sk-ant-[A-Za-z0-9_-]{16,}")),
     ("openai-or-api-key", re.compile(r"sk-[A-Za-z0-9]{20,}")),
     ("private-key-pem", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
+    ("credential-url", re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s:/@${}]+:[^\s@/${}]{3,}@")),
     ("hardcoded-env-secret", re.compile(r"(?i)(?:PASSWORD|SECRET|API_KEY|TOKEN)\s*=\s*['\"]?[^\s'\"${}]{6,}")),
 ]
 
 
+_SECRET_KEY_RE = re.compile(r"(password|passwd|secret|api_?key|token)$", re.I)
+
+
 def _is_terraform_ref(value: str) -> bool:
     return "${" in value or value.startswith("var.")
+
+
+def _walk(value, key: str = "", top: bool = True):
+    """Yield (key, string, is_top_level) for every string in nested attribute blocks and maps."""
+    if isinstance(value, str):
+        yield key, value, top
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _walk(v, str(k), False)
+    elif isinstance(value, list):
+        for v in value:
+            yield from _walk(v, key, False)
 
 
 def analyze_secrets(resources: list[ParsedResource]) -> list[Finding]:
@@ -34,11 +50,18 @@ def analyze_secrets(resources: list[ParsedResource]) -> list[Finding]:
     findings: list[Finding] = []
 
     for res in resources:
-        for key, value in res.attributes.items():
-            if not isinstance(value, str) or not value.strip() or _is_terraform_ref(value):
+        flagged: set[str] = set()
+        for key, value, top in (
+            item for k, v in res.attributes.items() for item in _walk(v, str(k), True)
+        ):
+            if not value.strip() or _is_terraform_ref(value):
                 continue
 
-            if key.lower() in SECRET_ATTR_KEYS:
+            is_secret_key = key.lower() in SECRET_ATTR_KEYS if top else bool(_SECRET_KEY_RE.search(key))
+            if is_secret_key and (top or not value.startswith(("arn:", "/"))):
+                if "attr:" + key in flagged:
+                    continue
+                flagged.add("attr:" + key)
                 findings.append(
                     Finding(
                         id="",

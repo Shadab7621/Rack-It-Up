@@ -18,6 +18,13 @@ EC2_HOURLY_USD: dict[str, float] = {
     "c5.xlarge": 0.17,
     "r5.large": 0.126,
     "r5.xlarge": 0.252,
+    "t3.2xlarge": 0.3328,
+    "m5.4xlarge": 0.768,
+    "m5.8xlarge": 1.536,
+    "c5.2xlarge": 0.34,
+    "c5.4xlarge": 0.68,
+    "r5.2xlarge": 0.504,
+    "r5.4xlarge": 1.008,
 }
 
 RDS_HOURLY_USD: dict[str, float] = {
@@ -27,6 +34,12 @@ RDS_HOURLY_USD: dict[str, float] = {
     "db.t3.large": 0.136,
     "db.m5.large": 0.171,
     "db.m5.xlarge": 0.342,
+    "db.m5.2xlarge": 0.684,
+    "db.m5.4xlarge": 1.368,
+    "db.r5.large": 0.29,
+    "db.r5.xlarge": 0.58,
+    "db.r5.2xlarge": 1.16,
+    "db.r5.4xlarge": 2.32,
 }
 
 NAT_GATEWAY_HOURLY_USD = 0.045

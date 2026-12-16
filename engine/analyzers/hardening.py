@@ -28,6 +28,34 @@ def _is_admin_policy(res: ParsedResource) -> bool:
     return False
 
 
+def _is_broad_resource(val: Any) -> bool:
+    """'*', 'arn:aws:*', 'arn:aws:*:*:*:*' and similar: every resource in the account or partition."""
+    items = val if isinstance(val, list) else [val]
+    for item in items:
+        if not isinstance(item, str):
+            continue
+        if item == "*":
+            return True
+        if item.startswith("arn:aws") and set(item.split(":", 2)[2] if item.count(":") >= 2 else "x") <= set("*:"):
+            return True
+    return False
+
+
+def _service_wildcards(res: ParsedResource) -> list[str]:
+    """Services granted as `svc:*` on every resource by an inline or managed policy."""
+    if res.type not in ("aws_iam_role_policy", "aws_iam_policy", "aws_iam_user_policy", "aws_iam_group_policy"):
+        return []
+    out: list[str] = []
+    for s in _parse_policy_doc(res.attributes.get("policy")):
+        if s.get("Effect", "Allow") != "Allow" or not _is_broad_resource(s.get("Resource")):
+            continue
+        action = s.get("Action")
+        for a in action if isinstance(action, list) else [action]:
+            if isinstance(a, str) and a.endswith(":*") and a != "*":
+                out.append(a)
+    return out
+
+
 def analyze_hardening(resources: list[ParsedResource]) -> list[Finding]:
     """Flag admin-equivalent IAM, unencrypted databases, and IMDSv1-enabled instances."""
     findings: list[Finding] = []
@@ -43,7 +71,24 @@ def analyze_hardening(resources: list[ParsedResource]) -> list[Finding]:
                     why=f"{res.address} grants administrator access (Action '*' on Resource '*'); use least privilege.",
                 )
             )
-        elif res.type == "aws_db_instance" and res.attributes.get("storage_encrypted") is not True:
+        elif _service_wildcards(res):
+            wild = sorted(set(_service_wildcards(res)))
+            escalates = any(w.lower().startswith(("iam:", "sts:", "organizations:")) for w in wild)
+            findings.append(
+                Finding(
+                    id="",
+                    rule="iam-service-wildcard",
+                    severity="high" if escalates else "medium",
+                    resources=[res.address],
+                    path=[res.address],
+                    why=(
+                        f"{res.address} grants {', '.join(wild)} on every resource. "
+                        + ("iam:* lets the holder give itself any permission. " if escalates else "")
+                        + "Scope the actions and resources to what the workload needs."
+                    ),
+                )
+            )
+        elif res.type in ("aws_db_instance", "aws_rds_cluster") and res.attributes.get("storage_encrypted") is not True:
             findings.append(
                 Finding(
                     id="",

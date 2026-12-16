@@ -6,7 +6,7 @@ from itertools import islice
 
 import networkx as nx
 
-from engine.graph import DATA_STORE_TYPES
+from engine.graph import DATA_STORE_TYPES, RDS_INSTANCE_TYPES, sg_rule_exposure
 from engine.parser import ref_to_address
 from engine.schema import Finding, ParsedResource
 
@@ -56,7 +56,7 @@ def _find_internet_to_data_paths(
         seen_targets.add(target_addr)
         target_res = by_addr.get(target_addr)
         is_direct = len(path) == 2
-        rule = "public-db" if (is_direct and target_res and target_res.type == "aws_db_instance") else "attack-path"
+        rule = "public-db" if (is_direct and target_res and target_res.type in RDS_INSTANCE_TYPES) else "attack-path"
         why = (
             f"Direct internet exposure to database {target_addr}."
             if rule == "public-db"
@@ -80,6 +80,34 @@ def _find_open_sensitive_ports(resources: list[ParsedResource]) -> list[Finding]
     """Flag security groups exposing SSH/RDP/DB ports or all ports to 0.0.0.0/0."""
     findings: list[Finding] = []
     for res in resources:
+        exposure = sg_rule_exposure(res)
+        if exposure:
+            label, from_p, to_p = exposure
+            if label == "all":
+                findings.append(
+                    Finding(
+                        id="",
+                        rule="open-all-ports",
+                        severity="high",
+                        resources=[res.address],
+                        path=["internet", res.address],
+                        why=f"Security group rule {res.address} allows all traffic from 0.0.0.0/0.",
+                    )
+                )
+            elif from_p is not None and to_p is not None:
+                exposed = sorted(p for p in SENSITIVE_PORTS if from_p <= p <= to_p)
+                if exposed:
+                    findings.append(
+                        Finding(
+                            id="",
+                            rule="open-sensitive-port",
+                            severity="high",
+                            resources=[res.address],
+                            path=["internet", res.address],
+                            why=f"Security group rule {res.address} exposes sensitive port(s) {exposed} to 0.0.0.0/0.",
+                        )
+                    )
+            continue
         if res.type != "aws_security_group":
             continue
         for rule in res.attributes.get("ingress", []) or []:
