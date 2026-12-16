@@ -18,6 +18,10 @@ SECRET_ATTR_KEYS = {
 
 SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("aws-access-key", re.compile(r"AKIA[0-9A-Z]{16}")),
+    ("github-token", re.compile(r"\bgh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}")),
+    ("google-api-key", re.compile(r"AIza[0-9A-Za-z_-]{35}")),
+    ("slack-token", re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}")),
+    ("stripe-live-key", re.compile(r"[sr]k_live_[A-Za-z0-9]{16,}")),
     ("anthropic-key", re.compile(r"sk-ant-[A-Za-z0-9_-]{16,}")),
     ("openai-or-api-key", re.compile(r"sk-[A-Za-z0-9]{20,}")),
     ("private-key-pem", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
@@ -29,8 +33,16 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 _SECRET_KEY_RE = re.compile(r"(password|passwd|secret|api_?key|token)$", re.I)
 
 
+_INTERPOLATION = re.compile(r"\$\{[^{}]*\}")
+
+
 def _is_terraform_ref(value: str) -> bool:
     return "${" in value or value.startswith("var.")
+
+
+def _without_refs(value: str) -> str:
+    """Drop `${...}` interpolations so a literal credential next to one is still scanned."""
+    return _INTERPOLATION.sub("$REF$", value)
 
 
 def _walk(value, key: str = "", top: bool = True):
@@ -54,11 +66,15 @@ def analyze_secrets(resources: list[ParsedResource]) -> list[Finding]:
         for key, value, top in (
             item for k, v in res.attributes.items() for item in _walk(v, str(k), True)
         ):
-            if not value.strip() or _is_terraform_ref(value):
+            if not value.strip():
                 continue
+            whole_ref = _is_terraform_ref(value) and not _without_refs(value).strip("'\" ").replace("$REF$", "").strip("[]{}(), :")
+            if whole_ref or value.startswith("var."):
+                continue
+            literal = _without_refs(value)
 
             is_secret_key = key.lower() in SECRET_ATTR_KEYS if top else bool(_SECRET_KEY_RE.search(key))
-            if is_secret_key and (top or not value.startswith(("arn:", "/"))):
+            if is_secret_key and not _is_terraform_ref(value) and (top or not value.startswith(("arn:", "/"))):
                 if "attr:" + key in flagged:
                     continue
                 flagged.add("attr:" + key)
@@ -74,8 +90,10 @@ def analyze_secrets(resources: list[ParsedResource]) -> list[Finding]:
                 )
                 continue
 
+            seen: set[str] = set()
             for pattern_name, regex in SECRET_PATTERNS:
-                if regex.search(value):
+                if pattern_name not in seen and regex.search(literal):
+                    seen.add(pattern_name)
                     findings.append(
                         Finding(
                             id="",
@@ -86,6 +104,5 @@ def analyze_secrets(resources: list[ParsedResource]) -> list[Finding]:
                             why=f"Resource {res.address} contains a potential {pattern_name} in '{key}'.",
                         )
                     )
-                    break
 
     return findings

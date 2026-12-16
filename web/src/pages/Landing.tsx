@@ -99,7 +99,7 @@ const BENCH: [string, string, string, string, string, string][] = [
 const FEATURES = [
   ["Modules and for_each", "Obex reads the terraform plan JSON, so module.network.aws_lb.web and for_each instances are traced like any other resource. Tested on a real three-module plan."],
   ["Team policy", "preflight.yml sets allowed regions, required tags, mandatory encryption and rules to ignore. Edit it live on the Try page."],
-  ["29 built-in rules", "Attack paths, open ports, public buckets, IAM and role trust, Aurora and DynamoDB, cost traps, open resource policies, Lambda URLs without auth, public EKS, KMS hygiene, and plans that destroy or replace a database or bucket."],
+  ["40 built-in rules", "Attack paths, open ports, public buckets, IAM and role trust, privilege escalation, Aurora, DynamoDB, Redshift and fleets, cost traps, open resource policies, Lambda URLs without auth, public EKS, KMS hygiene, and plans that destroy or replace a database or bucket."],
   ["Commit-by-commit timeline", "Every push to a pull request is a run. The run page lines them up so you can watch the risk fall."],
 ] as const;
 

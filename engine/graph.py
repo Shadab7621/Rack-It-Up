@@ -12,6 +12,13 @@ from engine.parser import ref_to_address
 from engine.schema import GraphData, GraphEdge, GraphNode, ParsedResource
 
 RDS_INSTANCE_TYPES = {"aws_db_instance", "aws_rds_cluster_instance"}
+# Data-plane access granted by common broad AWS managed policies (PowerUserAccess is everything but IAM).
+MANAGED_POLICY_ACTIONS: dict[str, list[str]] = {
+    "PowerUserAccess": ["s3:*", "rds:*", "dynamodb:*"],
+    "AmazonS3FullAccess": ["s3:*"],
+    "AmazonRDSFullAccess": ["rds:*"],
+    "AmazonDynamoDBFullAccess": ["dynamodb:*"],
+}
 DATA_STORE_TYPES = {"aws_db_instance", "aws_rds_cluster_instance", "aws_s3_bucket", "aws_dynamodb_table"}
 
 
@@ -210,6 +217,9 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
             policy_arn = str(r.attributes.get("policy_arn", ""))
             if "AdministratorAccess" in policy_arn:
                 attached_stmts.append({"Effect": "Allow", "Action": "*", "Resource": "*"})
+            for name, actions in MANAGED_POLICY_ACTIONS.items():
+                if policy_arn.endswith("/" + name):
+                    attached_stmts.append({"Effect": "Allow", "Action": actions, "Resource": "*"})
             for role_addr in _all_refs(r, "role"):
                 role_policies.setdefault(role_addr, []).extend(attached_stmts)
 

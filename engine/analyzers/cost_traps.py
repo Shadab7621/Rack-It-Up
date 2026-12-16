@@ -9,17 +9,23 @@ from engine.pricing import (
     EBS_GP3_PER_GB_USD,
     EC2_HOURLY_USD,
     EIP_IDLE_HOURLY_USD,
+    ELASTICACHE_HOURLY_USD,
+    FARGATE_GB_HOURLY_USD,
+    FARGATE_VCPU_HOURLY_USD,
     HOURS_PER_MONTH,
+    LAMBDA_PROVISIONED_GB_HOURLY_USD,
     NAT_GATEWAY_HOURLY_USD,
     NAT_GATEWAY_PER_GB_USD,
+    OPENSEARCH_HOURLY_USD,
     RDS_HOURLY_USD,
+    REDSHIFT_HOURLY_USD,
     USD_TO_INR,
     usd_to_inr,
 )
 from engine.parser import ref_to_address
 from engine.schema import CostEstimate, Finding, ParsedResource
 
-OVERSIZED_PREFIXES = ("xlarge", "2xlarge", "4xlarge", "8xlarge")
+OVERSIZED_PREFIXES = ("xlarge", "2xlarge", "4xlarge", "8xlarge", "metal")
 
 
 def _unpriced(address: str, size: str) -> Finding:
@@ -39,6 +45,28 @@ def _count(attrs: dict) -> int:
     return n if isinstance(n, int) and n > 0 else 1
 
 
+def _int(value, default: int = 0) -> int:
+    """HCL and plan values arrive as int, float or numeric string."""
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return default
+
+
+def _referenced_addresses(res: ParsedResource) -> set[str]:
+    return {ref_to_address(r) for refs in res.references.values() for r in refs if "." in r}
+
+
+def _gateway_endpoint(res: ParsedResource) -> bool:
+    """Only a Gateway endpoint for S3 or DynamoDB keeps that traffic off the NAT; Interface endpoints do not."""
+    attrs = res.attributes
+    kind = str(attrs.get("vpc_endpoint_type") or "Gateway")
+    service = str(attrs.get("service_name") or "")
+    if kind != "Gateway":
+        return False
+    return not service or service.endswith(".s3") or service.endswith(".dynamodb") or "${" in service
+
+
 def _first_block(value):
     if isinstance(value, list):
         value = value[0] if value else {}
@@ -47,6 +75,22 @@ def _first_block(value):
 
 def _is_oversized(instance_type: str) -> bool:
     return any(suffix in instance_type for suffix in OVERSIZED_PREFIXES)
+
+
+def _data_cluster(res: ParsedResource) -> tuple[str, str, int, dict[str, float]]:
+    """(label, size, node count, price table) for Redshift, ElastiCache and OpenSearch."""
+    attrs = res.attributes
+    if res.type == "aws_redshift_cluster":
+        return "Redshift cluster", str(attrs.get("node_type") or ""), _int(attrs.get("number_of_nodes"), 1), REDSHIFT_HOURLY_USD
+    if res.type == "aws_elasticache_replication_group":
+        nodes = _int(attrs.get("num_cache_clusters"))
+        if not nodes:
+            nodes = _int(attrs.get("num_node_groups"), 1) * (1 + _int(attrs.get("replicas_per_node_group")))
+        return "ElastiCache group", str(attrs.get("node_type") or ""), max(nodes, 1), ELASTICACHE_HOURLY_USD
+    if res.type == "aws_elasticache_cluster":
+        return "ElastiCache cluster", str(attrs.get("node_type") or ""), _int(attrs.get("num_cache_nodes"), 1), ELASTICACHE_HOURLY_USD
+    cfg = _first_block(attrs.get("cluster_config"))
+    return "OpenSearch domain", str(cfg.get("instance_type") or ""), max(_int(cfg.get("instance_count"), 1), 1), OPENSEARCH_HOURLY_USD
 
 
 def _referenced_eips(resources: list[ParsedResource]) -> set[str]:
@@ -68,7 +112,8 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
     high_usd = 0.0
 
     used_eips = _referenced_eips(resources)
-    has_vpc_endpoint = any(r.type == "aws_vpc_endpoint" for r in resources)
+    has_vpc_endpoint = any(r.type == "aws_vpc_endpoint" and _gateway_endpoint(r) for r in resources)
+    by_addr = {r.address: r for r in resources}
 
     for res in resources:
         attrs = res.attributes
@@ -81,7 +126,7 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
             high_usd += base + high_gb * NAT_GATEWAY_PER_GB_USD
             assumptions.append(f"NAT Gateway ({res.address}): {low_gb}/{exp_gb}/{high_gb} GB/month traffic")
             if has_vpc_endpoint:
-                assumptions.append("VPC endpoint present: S3/DynamoDB traffic assumed to bypass NAT (~80% less NAT data)")
+                assumptions.append("S3/DynamoDB gateway endpoint present: that traffic assumed to bypass NAT (~80% less NAT data)")
                 continue
             findings.append(
                 Finding(
@@ -133,7 +178,7 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
             exp_usd += per_node * desired
             high_usd += per_node * hi
             assumptions.append(f"Node group ({res.address}): {lo}/{desired}/{hi} nodes (min/desired/max) of {itype}")
-            if _is_oversized(itype) and desired >= 3:
+            if _is_oversized(itype) and (desired >= 3 or hi >= 5):
                 findings.append(
                     Finding(
                         id="",
@@ -143,7 +188,127 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
                         path=[res.address],
                         why=(
                             f"EKS node group {res.address} runs {desired} x {itype} "
-                            f"(~INR {usd_to_inr(per_node * desired):.0f}/mo, up to INR {usd_to_inr(per_node * hi):.0f} at max size)."
+                            f"(~INR {usd_to_inr(per_node * desired):.0f}/mo, up to INR {usd_to_inr(per_node * hi):.0f} at max size of {hi})."
+                        ),
+                    )
+                )
+
+        elif res.type == "aws_autoscaling_group":
+            tmpl = next(
+                (by_addr[a] for a in _referenced_addresses(res) if a in by_addr and by_addr[a].type in ("aws_launch_template", "aws_launch_configuration")),
+                None,
+            )
+            lo = _int(attrs.get("min_size"))
+            hi = _int(attrs.get("max_size"), lo)
+            desired = _int(attrs.get("desired_capacity"), lo)
+            if tmpl is None or not tmpl.attributes.get("instance_type"):
+                assumptions.append(f"Auto Scaling group ({res.address}): instance type not found, fleet not priced")
+                continue
+            itype = str(tmpl.attributes["instance_type"])
+            hourly = EC2_HOURLY_USD.get(itype, 0.0416)
+            if itype not in EC2_HOURLY_USD:
+                findings.append(_unpriced(res.address, itype))
+            per_node = hourly * HOURS_PER_MONTH
+            low_usd += per_node * lo
+            exp_usd += per_node * desired
+            high_usd += per_node * hi
+            assumptions.append(f"Auto Scaling group ({res.address}): {lo}/{desired}/{hi} instances (min/desired/max) of {itype}")
+            if _is_oversized(itype) and (desired >= 3 or hi >= 5):
+                findings.append(
+                    Finding(
+                        id="",
+                        rule="oversized-fleet",
+                        severity="medium",
+                        resources=[res.address],
+                        path=[res.address],
+                        why=(
+                            f"Auto Scaling group {res.address} runs {desired} x {itype} "
+                            f"(~INR {usd_to_inr(per_node * desired):.0f}/mo, up to INR {usd_to_inr(per_node * hi):.0f} at max size of {hi})."
+                        ),
+                    )
+                )
+
+        elif res.type in ("aws_redshift_cluster", "aws_elasticache_replication_group", "aws_elasticache_cluster", "aws_opensearch_domain", "aws_elasticsearch_domain"):
+            label, size, nodes, table = _data_cluster(res)
+            hourly = table.get(size)
+            if hourly is None:
+                findings.append(_unpriced(res.address, size or "(unknown size)"))
+                hourly = 0.25
+            monthly = hourly * HOURS_PER_MONTH * nodes
+            low_usd += monthly
+            exp_usd += monthly
+            high_usd += monthly
+            assumptions.append(f"{label} ({res.address}): {nodes} x {size}")
+            if _is_oversized(size):
+                findings.append(
+                    Finding(
+                        id="",
+                        rule="oversized-data-cluster",
+                        severity="medium",
+                        resources=[res.address],
+                        path=[res.address],
+                        why=f"{label} {res.address} runs {nodes} x {size} (~INR {usd_to_inr(monthly):.0f}/mo).",
+                    )
+                )
+
+        elif res.type == "aws_lambda_provisioned_concurrency_config":
+            warm = _int(attrs.get("provisioned_concurrent_executions"))
+            memory = None
+            name = str(attrs.get("function_name") or "")
+            for fn in resources:
+                if fn.type == "aws_lambda_function" and (
+                    fn.address in _referenced_addresses(res) or (name and fn.attributes.get("function_name") == name)
+                ):
+                    memory = _int(fn.attributes.get("memory_size"), 128)
+            lo_mb, exp_mb, hi_mb = (memory, memory, memory) if memory else (512, 1024, 3008)
+            gb_hours = warm * HOURS_PER_MONTH
+            low_usd += gb_hours * lo_mb / 1024 * LAMBDA_PROVISIONED_GB_HOURLY_USD
+            exp_usd += gb_hours * exp_mb / 1024 * LAMBDA_PROVISIONED_GB_HOURLY_USD
+            high_usd += gb_hours * hi_mb / 1024 * LAMBDA_PROVISIONED_GB_HOURLY_USD
+            assumptions.append(
+                f"Lambda provisioned concurrency ({res.address}): {warm} warm instances at "
+                + (f"{memory} MB" if memory else "512/1024/3008 MB (function memory unknown)")
+            )
+            if warm >= 50:
+                monthly = gb_hours * exp_mb / 1024 * LAMBDA_PROVISIONED_GB_HOURLY_USD
+                findings.append(
+                    Finding(
+                        id="",
+                        rule="idle-provisioned-concurrency",
+                        severity="medium",
+                        resources=[res.address],
+                        path=[res.address],
+                        why=(
+                            f"{res.address} keeps {warm} Lambda instances warm around the clock "
+                            f"(~INR {usd_to_inr(monthly):.0f}/mo), billed whether or not they are invoked."
+                        ),
+                    )
+                )
+
+        elif res.type == "aws_ecs_service":
+            launch = str(attrs.get("launch_type") or "")
+            desired = _int(attrs.get("desired_count"), 1)
+            task = next((by_addr[a] for a in _referenced_addresses(res) if a in by_addr and by_addr[a].type == "aws_ecs_task_definition"), None)
+            if task is None or (launch and launch != "FARGATE"):
+                continue
+            vcpu = _int(task.attributes.get("cpu"), 256) / 1024
+            gb = _int(task.attributes.get("memory"), 512) / 1024
+            per_task = (vcpu * FARGATE_VCPU_HOURLY_USD + gb * FARGATE_GB_HOURLY_USD) * HOURS_PER_MONTH
+            low_usd += per_task * desired
+            exp_usd += per_task * desired
+            high_usd += per_task * desired
+            assumptions.append(f"Fargate service ({res.address}): {desired} tasks of {vcpu:g} vCPU / {gb:g} GB")
+            if per_task * desired >= 1000:
+                findings.append(
+                    Finding(
+                        id="",
+                        rule="oversized-fargate-service",
+                        severity="medium",
+                        resources=[res.address],
+                        path=[res.address],
+                        why=(
+                            f"Fargate service {res.address} runs {desired} tasks of {vcpu:g} vCPU / {gb:g} GB "
+                            f"(~INR {usd_to_inr(per_task * desired):.0f}/mo)."
                         ),
                     )
                 )

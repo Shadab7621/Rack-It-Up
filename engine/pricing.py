@@ -25,6 +25,27 @@ EC2_HOURLY_USD: dict[str, float] = {
     "c5.4xlarge": 0.68,
     "r5.2xlarge": 0.504,
     "r5.4xlarge": 1.008,
+    "m5.12xlarge": 2.304,
+    "m5.16xlarge": 3.072,
+    "m5.24xlarge": 4.608,
+    "m5.metal": 4.608,
+    "c5.9xlarge": 1.53,
+    "c5.12xlarge": 2.04,
+    "c5.18xlarge": 3.06,
+    "c5.metal": 4.08,
+    "r5.8xlarge": 2.016,
+    "r5.12xlarge": 3.024,
+    "r5.metal": 6.048,
+    "m6i.large": 0.096,
+    "m6i.xlarge": 0.192,
+    "m6i.2xlarge": 0.384,
+    "m6i.4xlarge": 0.768,
+    "m6i.8xlarge": 1.536,
+    "m6i.12xlarge": 2.304,
+    "m6i.16xlarge": 3.072,
+    "m6i.24xlarge": 4.608,
+    "m6i.32xlarge": 6.144,
+    "m6i.metal": 6.144,
 }
 
 RDS_HOURLY_USD: dict[str, float] = {
@@ -41,6 +62,48 @@ RDS_HOURLY_USD: dict[str, float] = {
     "db.r5.2xlarge": 1.16,
     "db.r5.4xlarge": 2.32,
 }
+
+# Managed data services, per node-hour
+REDSHIFT_HOURLY_USD: dict[str, float] = {
+    "dc2.large": 0.25,
+    "dc2.8xlarge": 4.80,
+    "ra3.xlplus": 1.086,
+    "ra3.4xlarge": 3.26,
+    "ra3.16xlarge": 13.04,
+}
+
+ELASTICACHE_HOURLY_USD: dict[str, float] = {
+    "cache.t3.micro": 0.017,
+    "cache.t3.small": 0.034,
+    "cache.t3.medium": 0.068,
+    "cache.m5.large": 0.156,
+    "cache.m5.xlarge": 0.311,
+    "cache.m5.2xlarge": 0.623,
+    "cache.r5.large": 0.216,
+    "cache.r5.xlarge": 0.431,
+    "cache.r5.2xlarge": 0.862,
+    "cache.r5.4xlarge": 1.724,
+    "cache.r6g.large": 0.206,
+    "cache.r6g.xlarge": 0.411,
+    "cache.r6g.2xlarge": 0.822,
+}
+
+OPENSEARCH_HOURLY_USD: dict[str, float] = {
+    "t3.small.search": 0.036,
+    "t3.medium.search": 0.073,
+    "m5.large.search": 0.142,
+    "m5.xlarge.search": 0.283,
+    "m5.2xlarge.search": 0.567,
+    "r5.large.search": 0.167,
+    "r5.xlarge.search": 0.334,
+    "r5.2xlarge.search": 0.668,
+    "r5.4xlarge.search": 1.336,
+}
+
+# Lambda provisioned concurrency is billed per GB-hour whether or not the function is invoked
+LAMBDA_PROVISIONED_GB_HOURLY_USD = 0.015
+FARGATE_VCPU_HOURLY_USD = 0.04048
+FARGATE_GB_HOURLY_USD = 0.004445
 
 NAT_GATEWAY_HOURLY_USD = 0.045
 NAT_GATEWAY_PER_GB_USD = 0.045

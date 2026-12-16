@@ -9,6 +9,7 @@ kms-rotation-disabled (low):   symmetric KMS key without automatic rotation
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from engine.analyzers.hardening import _first_block
@@ -23,8 +24,29 @@ POLICY_TYPES = {
 }
 
 
+_WILDCARD_ACCOUNT = re.compile(r"^arn:aws[\w-]*:iam::\*:")
+_ACCOUNT_PRINCIPAL = re.compile(r"^(?:arn:aws[\w-]*:iam::\d{12}:|\d{12}$)")
+
+
+def _external_accounts(principal: Any) -> list[str]:
+    """Literal AWS account principals (not '*', not interpolated) in a trust statement."""
+    if isinstance(principal, dict):
+        found: list[str] = []
+        for key, v in principal.items():
+            if key == "AWS":
+                found.extend(_external_accounts(v))
+        return found
+    if isinstance(principal, list):
+        return [a for v in principal for a in _external_accounts(v)]
+    if isinstance(principal, str) and "${" not in principal and _ACCOUNT_PRINCIPAL.match(principal):
+        return [principal]
+    return []
+
+
 def _principal_is_everyone(principal: Any) -> bool:
     if principal == "*":
+        return True
+    if isinstance(principal, str) and _WILDCARD_ACCOUNT.match(principal):
         return True
     if isinstance(principal, list):
         return "*" in principal
@@ -135,6 +157,76 @@ def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
                         "low",
                         res,
                         f"KMS key {res.address} does not rotate automatically. Set enable_key_rotation = true.",
+                    )
+                )
+        if res.type == "aws_iam_role" and not any(f.rule == "iam-public-trust" and f.resources == [res.address] for f in findings):
+            external = sorted(
+                {
+                    a
+                    for st in _parse_policy_doc(attrs.get("assume_role_policy"))
+                    if st.get("Effect", "Allow") == "Allow" and not st.get("Condition")
+                    for a in _external_accounts(st.get("Principal"))
+                }
+            )
+            if external:
+                findings.append(
+                    _finding(
+                        "iam-external-trust",
+                        "medium",
+                        res,
+                        f"IAM role {res.address} trusts {', '.join(external)} with no Condition. If that is not your own account, "
+                        "add an sts:ExternalId or aws:PrincipalOrgID condition so a confused-deputy call cannot assume it.",
+                    )
+                )
+        if res.type == "aws_redshift_cluster":
+            if attrs.get("publicly_accessible") is True:
+                findings.append(
+                    _finding(
+                        "public-redshift",
+                        "high",
+                        res,
+                        f"Redshift cluster {res.address} is publicly_accessible, so its endpoint is reachable from the internet. "
+                        "Put it in private subnets.",
+                    )
+                )
+            if attrs.get("encrypted") is not True:
+                findings.append(
+                    _finding("unencrypted-data-service", "medium", res, f"Redshift cluster {res.address} is not encrypted at rest. Set encrypted = true.")
+                )
+            if attrs.get("automated_snapshot_retention_period") == 0:
+                findings.append(
+                    _finding("rds-no-backups", "low", res, f"Redshift cluster {res.address} keeps no automated snapshots, so it cannot be restored.")
+                )
+        elif res.type == "aws_elasticache_replication_group":
+            missing = [
+                label
+                for label, key in (("at-rest", "at_rest_encryption_enabled"), ("in-transit", "transit_encryption_enabled"))
+                if attrs.get(key) is not True
+            ]
+            if missing:
+                findings.append(
+                    _finding(
+                        "unencrypted-data-service",
+                        "medium",
+                        res,
+                        f"ElastiCache group {res.address} has no {' or '.join(missing)} encryption. Enable it.",
+                    )
+                )
+        elif res.type in ("aws_opensearch_domain", "aws_elasticsearch_domain"):
+            missing = []
+            if _first_block(attrs.get("encrypt_at_rest")).get("enabled") is not True:
+                missing.append("encryption at rest")
+            if _first_block(attrs.get("node_to_node_encryption")).get("enabled") is not True:
+                missing.append("node-to-node encryption")
+            if _first_block(attrs.get("domain_endpoint_options")).get("enforce_https") is False:
+                missing.append("enforced HTTPS")
+            if missing:
+                findings.append(
+                    _finding(
+                        "unencrypted-data-service",
+                        "medium",
+                        res,
+                        f"Search domain {res.address} is missing {', '.join(missing)}. Turn them on.",
                     )
                 )
         # A KMS key policy can also be open; the elif chain above would skip it, so check it here.
