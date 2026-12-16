@@ -47,11 +47,16 @@ def _service_wildcards(res: ParsedResource) -> list[str]:
         return []
     out: list[str] = []
     for s in _parse_policy_doc(res.attributes.get("policy")):
-        if s.get("Effect", "Allow") != "Allow" or not _is_broad_resource(s.get("Resource")):
+        if s.get("Effect", "Allow") != "Allow":
             continue
+        broad = _is_broad_resource(s.get("Resource"))
         action = s.get("Action")
         for a in action if isinstance(action, list) else [action]:
-            if isinstance(a, str) and a.endswith(":*") and a != "*":
+            if not isinstance(a, str):
+                continue
+            if a == "*" and not broad:
+                out.append("*")  # every action, even if on a named resource
+            elif broad and a.endswith(":*") and a != "*":
                 out.append(a)
     return out
 
@@ -189,7 +194,11 @@ def analyze_hardening(resources: list[ParsedResource]) -> list[Finding]:
                     resources=[res.address],
                     path=[res.address],
                     why=(
-                        f"{res.address} grants {', '.join(wild)} on every resource. "
+                        (
+                            f"{res.address} grants every action ('*') on the resources it names. "
+                            if wild == ["*"]
+                            else f"{res.address} grants {', '.join(wild)} on every resource. "
+                        )
                         + ("iam:* lets the holder give itself any permission. " if escalates else "")
                         + "Scope the actions and resources to what the workload needs."
                     ),
@@ -207,8 +216,9 @@ def analyze_hardening(resources: list[ParsedResource]) -> list[Finding]:
                 )
             )
         elif res.type in ("aws_launch_template", "aws_launch_configuration"):
-            tokens = _first_block(res.attributes.get("metadata_options")).get("http_tokens")
-            if tokens != "required":
+            meta = _first_block(res.attributes.get("metadata_options"))
+            tokens = meta.get("http_tokens")
+            if tokens != "required" and meta.get("http_endpoint") != "disabled":
                 findings.append(
                     Finding(
                         id="",
@@ -234,8 +244,9 @@ def analyze_hardening(resources: list[ParsedResource]) -> list[Finding]:
                     )
                 )
         elif res.type == "aws_instance":
-            tokens = _first_block(res.attributes.get("metadata_options")).get("http_tokens")
-            if tokens != "required":
+            meta = _first_block(res.attributes.get("metadata_options"))
+            tokens = meta.get("http_tokens")
+            if tokens != "required" and meta.get("http_endpoint") != "disabled":
                 findings.append(
                     Finding(
                         id="",

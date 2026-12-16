@@ -292,11 +292,94 @@ def _inline_locals(value: Any, known: dict[str, str]) -> Any:
     return value
 
 
+_WHOLE_REF = re.compile(r"^\$\{\s*([A-Za-z0-9_.\[\]-]+)\s*\}$")
+
+
+def _variable_defaults(parsed: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for block in parsed.get("variable", []) or []:
+        if isinstance(block, dict):
+            for name, spec in block.items():
+                if isinstance(spec, dict) and "default" in spec:
+                    out["var." + name] = spec["default"]
+    for block in parsed.get("locals", []) or []:
+        if isinstance(block, dict):
+            for name, val in block.items():
+                if not (isinstance(val, str) and "${" in val):
+                    out["local." + name] = val
+    return out
+
+
+def _subst_iter(value: Any, it: str, key: Any, item: Any) -> Any:
+    if isinstance(value, str):
+        m = _WHOLE_REF.match(value)
+        if m and m.group(1) == f"{it}.value":
+            return item
+        if m and m.group(1) == f"{it}.key":
+            return key
+        return value
+    if isinstance(value, list):
+        return [_subst_iter(v, it, key, item) for v in value]
+    if isinstance(value, dict):
+        return {k: _subst_iter(v, it, key, item) for k, v in value.items()}
+    return value
+
+
+def _expand_dynamic(attrs: dict[str, Any], defaults: dict[str, Any]) -> dict[str, Any]:
+    """Turn `dynamic "x" { for_each = ...  content {...} }` into ordinary `x` blocks.
+
+    A for_each that is a literal or a variable/local with a default is expanded per item. One that cannot be
+    resolved is expanded once with its content as written, and the resource is marked so a finding is raised.
+    """
+    blocks = attrs.get("dynamic")
+    if not isinstance(blocks, list):
+        return attrs
+    attrs = {k: v for k, v in attrs.items() if k != "dynamic"}
+    unresolved: list[str] = []
+    for entry in blocks:
+        if not isinstance(entry, dict):
+            continue
+        for name, spec in entry.items():
+            if not isinstance(spec, dict):
+                continue
+            content = spec.get("content")
+            content = content[0] if isinstance(content, list) and content else content
+            if not isinstance(content, dict):
+                continue
+            it = name
+            if isinstance(spec.get("iterator"), str):
+                m = _WHOLE_REF.match(spec["iterator"])
+                it = m.group(1) if m else spec["iterator"]
+            source = spec.get("for_each")
+            if isinstance(source, str):
+                m = _WHOLE_REF.match(source)
+                source = defaults.get(m.group(1)) if m else None
+            if isinstance(source, dict):
+                pairs = list(source.items())
+            elif isinstance(source, list):
+                pairs = list(enumerate(source))
+            else:
+                pairs = []
+            new = attrs.setdefault(name, [])
+            if not isinstance(new, list):
+                new = attrs[name] = [new]
+            if pairs:
+                for key, item in pairs:
+                    new.append(_subst_iter(content, it, key, item))
+            else:
+                new.append(content)
+                unresolved.append(name)
+    if unresolved:
+        attrs["_unexpanded_dynamic"] = unresolved
+    return attrs
+
+
 def parse_hcl(tf_text: str) -> list[ParsedResource]:
     """Parse raw Terraform HCL (.tf) text into normalized ParsedResource objects."""
     parsed = hcl2.loads(tf_text)
     resources: list[ParsedResource] = []
     known_locals = _literal_locals(parsed)
+    defaults = _variable_defaults(parsed)
 
     for block in parsed.get("resource", []) or []:
         if not isinstance(block, dict):
@@ -307,6 +390,7 @@ def parse_hcl(tf_text: str) -> list[ParsedResource]:
             for rname, attrs in instances.items():
                 if not isinstance(attrs, dict):
                     continue
+                attrs = _expand_dynamic(attrs, defaults)
                 if known_locals:
                     attrs = _inline_locals(attrs, known_locals)
                 field_refs: dict[str, list[str]] = {}

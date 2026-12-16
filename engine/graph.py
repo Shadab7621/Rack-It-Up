@@ -73,6 +73,8 @@ def _has_service_access(action: Any, service: str) -> bool:
         if not isinstance(item, str):
             continue
         act = item.strip().lower()
+        if act == "*":
+            return True
         if not act.startswith(f"{service}:"):
             continue
         op = act.split(":", 1)[1]
@@ -164,6 +166,25 @@ def build_graph(resources: list[ParsedResource]) -> nx.DiGraph:
             for sg_addr in _all_refs(r, field):
                 if sg_addr in by_addr and by_addr[sg_addr].type == "aws_security_group":
                     g.add_edge(sg_addr, r.address, kind="security_group", label="sg")
+
+    # 2b. SG -> SG: an ingress rule that names another security group as its source
+    for r in resources:
+        if r.type == "aws_security_group":
+            for src in _all_refs(r, "ingress"):
+                if src in by_addr and src != r.address and by_addr[src].type == "aws_security_group":
+                    g.add_edge(src, r.address, kind="security_group", label="sg-to-sg")
+        elif r.type in ("aws_vpc_security_group_ingress_rule", "aws_security_group_rule"):
+            targets = [a for a in _all_refs(r, "security_group_id") if a in by_addr]
+            sources = [
+                a
+                for f in ("referenced_security_group_id", "source_security_group_id")
+                for a in _all_refs(r, f)
+                if a in by_addr
+            ]
+            for src in sources:
+                for dst in targets:
+                    if src != dst:
+                        g.add_edge(src, dst, kind="security_group", label="sg-to-sg")
 
     # 3. LB -> Instance via Listener + Target Group + Attachment
     tg_to_lbs: dict[str, set[str]] = {}

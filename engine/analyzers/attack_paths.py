@@ -161,11 +161,28 @@ def _find_public_s3_buckets(resources: list[ParsedResource]) -> list[Finding]:
                     for ref in refs:
                         blocked_buckets.add(ref_to_address(ref))
 
+    # Provider v4+ keeps the ACL in its own resource; it only bites when the public access block does not stop it.
+    acl_public: dict[str, str] = {}
+    for res in resources:
+        if res.type != "aws_s3_bucket_acl":
+            continue
+        grant_text = str(res.attributes.get("access_control_policy", ""))
+        acl_value = str(res.attributes.get("acl", ""))
+        label = acl_value if acl_value in ("public-read", "public-read-write") else (
+            "a grant to AllUsers" if "AllUsers" in grant_text else ""
+        )
+        if label:
+            for refs in res.references.values():
+                for ref in refs:
+                    acl_public[ref_to_address(ref)] = label
+
     findings: list[Finding] = []
     for res in resources:
         if res.type != "aws_s3_bucket":
             continue
         acl = res.attributes.get("acl", "private")
+        if acl not in ("public-read", "public-read-write") and res.address in acl_public and res.address not in blocked_buckets:
+            acl = "public-read"
         if acl in ("public-read", "public-read-write"):
             findings.append(
                 Finding(

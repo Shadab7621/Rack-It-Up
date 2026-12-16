@@ -16,11 +16,29 @@ def _resource_ids(result: PreflightResult) -> set[str]:
     return {n.id for n in result.graph.nodes if n.id != "internet"}
 
 
+def _scaled_to_zero(before: PreflightResult, after: PreflightResult) -> list[str]:
+    """Addresses whose capacity was above zero and a patch set to zero (a fix must not switch a service off)."""
+    out: list[str] = []
+    for addr, old in before._capacity.items():
+        new = after._capacity.get(addr)
+        if new is None:
+            continue
+        for key, value in old.items():
+            try:
+                if float(value or 0) > 0 and key in new and float(new[key] or 0) == 0:
+                    out.append(addr)
+                    break
+            except (TypeError, ValueError):
+                continue
+    return sorted(set(out))
+
+
 def _build_verification(before: PreflightResult, after: PreflightResult) -> VerificationResult:
     """Compare before/after results; a patch that deletes resources to hide findings fails."""
     ids_before, ids_after = _resource_ids(before), _resource_ids(after)
     removable = {r for f in before.findings if f.rule in REMOVABLE_RULES for r in f.resources}
     removed = sorted(ids_before - ids_after - removable)
+    removed = sorted(set(removed) | set(_scaled_to_zero(before, after)))
     # Advisory findings (app code, plan actions) are not something a Terraform patch can fix.
     findings_before = sum(1 for f in before.findings if f.rule not in ADVISORY_RULES)
     findings_after = sum(1 for f in after.findings if f.rule not in ADVISORY_RULES)

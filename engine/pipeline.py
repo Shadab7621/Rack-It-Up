@@ -13,6 +13,7 @@ from engine.analyzers.policy import analyze_policy
 from engine.analyzers.secrets import analyze_secrets
 from engine.analyzers.spend_guard import analyze_python_sources
 from engine.graph import build_graph, compute_choke_points, to_graph_data
+from engine.verifier_keys import CAPACITY_KEYS
 from engine.parser import hcl_regions, parse_hcl, parse_plan, plan_regions
 from engine.schema import ADVISORY_RULES, Finding, PRMetadata, ParsedResource, PreflightResult, RiskLevel
 from engine.scoring import PreflightConfig, SEVERITY_RANK, score_and_verdict
@@ -75,13 +76,17 @@ def analyze_resources(
         g, node_risks=node_risks, choke_points=choke_points, blast_radius=blast_radius
     )
 
-    return PreflightResult(
+    result = PreflightResult(
         pr=pr or PRMetadata(),
         graph=graph_data,
         findings=findings,
         cost=updated_cost,
         verdict=verdict,
     )
+    result._capacity = {
+        r.address: {k: r.attributes[k] for k in CAPACITY_KEYS if k in r.attributes} for r in resources
+    }
+    return result
 
 
 def analyze_plan(
