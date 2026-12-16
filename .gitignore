@@ -37,3 +37,6 @@ Thumbs.db
 *.pptx
 *.bak
 .bench-venv/
+
+# Terraform plan binaries (plan.json fixtures are kept)
+*.bin

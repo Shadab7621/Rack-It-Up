@@ -139,7 +139,7 @@ Python 3.12, `networkx` (graph and minimum edge cut), `pydantic` (the JSON contr
 
 ## Limits
 
-Terraform on AWS only, about twenty resource types. IAM is modelled with wildcard and service-level matching, not full policy evaluation. Prices are a snapshot, not a live feed.
+Terraform on AWS only, about twenty resource types. IAM is modelled with wildcard and service-level matching, not full policy evaluation. Prices are a snapshot, not a live feed. Modules, `count` and `for_each` are read from `terraform plan` JSON, which is what the Action uses; pasting raw `.tf` (Try page, CLI) reads one flat file and does not expand modules.
 
 ## Roadmap
 
