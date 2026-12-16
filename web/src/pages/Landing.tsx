@@ -103,6 +103,32 @@ const FEATURES = [
   ["Commit-by-commit timeline", "Every push to a pull request is a run. The run page lines them up so you can watch the risk fall."],
 ] as const;
 
+const HERO_STATS = [
+  { value: 15, suffix: "", vs: "vs 58", label: "findings, not a wall of checks", sub: "Obex against Checkov on the same three pull requests" },
+  { value: 3, suffix: " of 3", vs: "", label: "fixes re-checked to zero findings", sub: "Checkov and tfsec list problems; neither verifies a fix" },
+  { value: 20, suffix: "%", vs: "", label: "monthly cost, against Infracost", sub: "Within 20% on all three demos: -9%, +17%, -20%", prefix: "±" },
+] as const;
+
+function HeroNumbers() {
+  return (
+    <div className="border-t border-line bg-canvas">
+      <div className="mx-auto grid max-w-6xl grid-cols-3 gap-4 px-5 py-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-center md:gap-8">
+        {HERO_STATS.map((st, i) => (
+          <motion.div key={st.label} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.9 + i * 0.12, ease: [0.2, 0, 0, 1] }}>
+            <div className="tnum flex items-baseline gap-2 text-[28px] font-semibold leading-none tracking-tight text-ink sm:text-[36px]">
+              <span>{"prefix" in st ? st.prefix : ""}<CountUp value={st.value} />{st.suffix}</span>
+              {st.vs && <span className="text-[15px] font-normal text-t3">{st.vs}</span>}
+            </div>
+            <div className="mt-1.5 text-[13px] font-medium leading-snug text-ink sm:text-[14px]">{st.label}</div>
+            <div className="mt-0.5 hidden text-[12.5px] leading-snug text-t3 [@media(min-width:768px)_and_(min-height:820px)]:block">{st.sub}</div>
+          </motion.div>
+        ))}
+        <a href="#measured" onClick={(e) => goTo(e, "#measured")} className="hidden items-center gap-1.5 whitespace-nowrap text-[14px] text-t2 hover:text-ink md:inline-flex">See the table <ArrowRight size={14} /></a>
+      </div>
+    </div>
+  );
+}
+
 function Stage({ i, on }: { i: number; on: boolean }) {
   const ease = [0.2, 0, 0, 1] as const;
   if (i === 0)
@@ -215,6 +241,7 @@ export function Landing() {
           <nav className="hidden items-center gap-6 text-[14.5px] text-t2 md:flex">
             <a href="#how" onClick={(e) => goTo(e, "#how")} className="nav-link">How it works</a>
             <a href="#proof" onClick={(e) => goTo(e, "#proof")} className="nav-link">Proof</a>
+            <a href="#measured" onClick={(e) => goTo(e, "#measured")} className="nav-link">Measured</a>
             <a href="#compare" onClick={(e) => goTo(e, "#compare")} className="nav-link">Compare</a>
           </nav>
           <div className="flex items-center gap-2">
@@ -225,7 +252,7 @@ export function Landing() {
       </header>
 
       <section ref={hero} className="relative overflow-hidden border-b border-line" aria-labelledby="hero-title">
-        <div className="mx-auto grid min-h-[calc(100vh-3.5rem)] max-w-6xl items-center gap-8 px-5 py-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="mx-auto grid min-h-[calc(100vh-3.5rem-7.5rem)] max-w-6xl items-center gap-8 px-5 py-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           <div>
             <Badge className="mb-5">Terraform pull request gatekeeper</Badge>
             <h1 id="hero-title" className="text-[40px] font-semibold leading-[1.05] tracking-tight text-ink sm:text-[56px] lg:text-[64px]">
@@ -266,6 +293,7 @@ export function Landing() {
             )}
           </div>
         </div>
+        <HeroNumbers />
       </section>
 
       <section id="how" className="mx-auto max-w-6xl px-5 py-24">
