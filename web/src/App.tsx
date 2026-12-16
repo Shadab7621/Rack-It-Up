@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion, MotionConfig } from "motion/react";
 import { BrowserRouter, Link, NavLink, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { FlaskConical, LayoutDashboard } from "lucide-react";
 import { checkHealth, getApiBase, warmApi } from "./api";
@@ -59,11 +59,10 @@ function Shell() {
           <ThemeToggle />
         </div>
         <main className="px-5 pb-10 md:px-10">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div key={pathname} className="mx-auto max-w-[1180px]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }} transition={{ duration: 0.22, ease: [0.2, 0, 0, 1] }}>
-              <Outlet />
-            </motion.div>
-          </AnimatePresence>
+          {/* Enter-only: an exit animation around <Outlet/> plays on the NEW route's content, which made pages flash out and back in. */}
+          <motion.div key={pathname} className="mx-auto max-w-[1180px]" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.28, ease: [0.2, 0, 0, 1] }}>
+            <Outlet />
+          </motion.div>
         </main>
       </div>
     </div>
@@ -81,6 +80,7 @@ export function App() {
     return () => clearInterval(id);
   }, []);
   return (
+    <MotionConfig reducedMotion="user">
     <BrowserRouter>
       <CurtainProvider>
       <ScrollTop />
@@ -94,5 +94,6 @@ export function App() {
       </Routes>
       </CurtainProvider>
     </BrowserRouter>
+    </MotionConfig>
   );
 }

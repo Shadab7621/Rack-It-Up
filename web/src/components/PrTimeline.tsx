@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
+import { motion } from "motion/react";
 import { fetchRuns } from "@/api";
 import type { RunSummary } from "@/types";
 import { Badge } from "@/components/ui/badge";
@@ -33,6 +34,7 @@ export function PrTimeline({ repo, number, runId }: { repo: string; number: numb
   if (runs.length < 2) return null;
 
   return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.2, 0, 0, 1] }}>
     <Card>
       <CardHeader title="Pull request timeline" aside={<span className="tnum text-[13px] text-t3">{runs.length} commits checked</span>} />
       <ol className="flex flex-col gap-3 p-5 md:flex-row md:items-stretch md:gap-2 md:overflow-x-auto">
@@ -67,5 +69,6 @@ export function PrTimeline({ repo, number, runId }: { repo: string; number: numb
         })}
       </ol>
     </Card>
+    </motion.div>
   );
 }
