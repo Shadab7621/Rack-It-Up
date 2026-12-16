@@ -13,7 +13,14 @@ from engine.pricing import (
     FARGATE_GB_HOURLY_USD,
     FARGATE_VCPU_HOURLY_USD,
     HOURS_PER_MONTH,
+    EBS_GP3_FREE_IOPS,
+    EBS_GP3_PER_THROUGHPUT_USD,
+    EBS_IO_PER_GB_USD,
+    EBS_IOPS_PER_IOPS_USD,
+    KINESIS_SHARD_HOURLY_USD,
     LAMBDA_PROVISIONED_GB_HOURLY_USD,
+    MSK_BROKER_HOURLY_USD,
+    SAGEMAKER_HOURLY_USD,
     NAT_GATEWAY_HOURLY_USD,
     NAT_GATEWAY_PER_GB_USD,
     OPENSEARCH_HOURLY_USD,
@@ -119,11 +126,12 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
         attrs = res.attributes
 
         if res.type == "aws_nat_gateway":
-            base = NAT_GATEWAY_HOURLY_USD * HOURS_PER_MONTH
+            n_nat = _count(attrs)
+            base = NAT_GATEWAY_HOURLY_USD * HOURS_PER_MONTH * n_nat
             low_gb, exp_gb, high_gb = (10, 100, 400) if has_vpc_endpoint else (50, 500, 2000)
-            low_usd += base + low_gb * NAT_GATEWAY_PER_GB_USD
-            exp_usd += base + exp_gb * NAT_GATEWAY_PER_GB_USD
-            high_usd += base + high_gb * NAT_GATEWAY_PER_GB_USD
+            low_usd += base + low_gb * NAT_GATEWAY_PER_GB_USD * n_nat
+            exp_usd += base + exp_gb * NAT_GATEWAY_PER_GB_USD * n_nat
+            high_usd += base + high_gb * NAT_GATEWAY_PER_GB_USD * n_nat
             assumptions.append(f"NAT Gateway ({res.address}): {low_gb}/{exp_gb}/{high_gb} GB/month traffic")
             if has_vpc_endpoint:
                 assumptions.append("S3/DynamoDB gateway endpoint present: that traffic assumed to bypass NAT (~80% less NAT data)")
@@ -251,6 +259,45 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
                     )
                 )
 
+        elif res.type == "aws_msk_cluster":
+            brokers = _int(attrs.get("number_of_broker_nodes"), 3)
+            itype = str(_first_block(attrs.get("broker_node_group_info")).get("instance_type") or "kafka.m5.large")
+            hourly = MSK_BROKER_HOURLY_USD.get(itype)
+            if hourly is None:
+                findings.append(_unpriced(res.address, itype))
+                hourly = 0.21
+            monthly = hourly * HOURS_PER_MONTH * brokers
+            low_usd += monthly
+            exp_usd += monthly
+            high_usd += monthly
+            assumptions.append(f"MSK cluster ({res.address}): {brokers} x {itype} brokers (storage not priced)")
+
+        elif res.type == "aws_sagemaker_endpoint_configuration":
+            variants = attrs.get("production_variants") or attrs.get("production_variant") or []
+            monthly = 0.0
+            for v in variants if isinstance(variants, list) else [variants]:
+                if not isinstance(v, dict):
+                    continue
+                itype = str(v.get("instance_type") or "")
+                hourly = SAGEMAKER_HOURLY_USD.get(itype)
+                if hourly is None:
+                    findings.append(_unpriced(res.address, itype or "(unknown size)"))
+                    hourly = 0.269
+                monthly += hourly * HOURS_PER_MONTH * max(_int(v.get("initial_instance_count"), 1), 1)
+            low_usd += monthly
+            exp_usd += monthly
+            high_usd += monthly
+            assumptions.append(f"SageMaker endpoint config ({res.address}): always-on instances")
+
+        elif res.type == "aws_kinesis_stream":
+            shards = _int(attrs.get("shard_count"))
+            if shards:
+                monthly = shards * KINESIS_SHARD_HOURLY_USD * HOURS_PER_MONTH
+                low_usd += monthly
+                exp_usd += monthly
+                high_usd += monthly
+                assumptions.append(f"Kinesis stream ({res.address}): {shards} shards (PUT charges not priced)")
+
         elif res.type == "aws_lambda_provisioned_concurrency_config":
             warm = _int(attrs.get("provisioned_concurrent_executions"))
             memory = None
@@ -337,7 +384,7 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
                 )
 
         elif res.type == "aws_lb":
-            monthly = ALB_HOURLY_USD * HOURS_PER_MONTH
+            monthly = ALB_HOURLY_USD * HOURS_PER_MONTH * _count(attrs)
             low_usd += monthly
             exp_usd += monthly
             high_usd += monthly * 1.5
@@ -345,8 +392,15 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
         elif res.type == "aws_ebs_volume":
             vol_type = str(attrs.get("type", "gp2"))
             size_gb = float(attrs.get("size", 20) or 20)
-            rate = EBS_GP2_PER_GB_USD if vol_type == "gp2" else EBS_GP3_PER_GB_USD
+            rate = EBS_GP2_PER_GB_USD if vol_type == "gp2" else EBS_IO_PER_GB_USD.get(vol_type, EBS_GP3_PER_GB_USD)
             monthly = size_gb * rate
+            iops = _int(attrs.get("iops"))
+            if vol_type in ("io1", "io2"):
+                monthly += iops * EBS_IOPS_PER_IOPS_USD[vol_type]
+            elif vol_type == "gp3":
+                monthly += max(iops - EBS_GP3_FREE_IOPS, 0) * EBS_IOPS_PER_IOPS_USD["gp3"]
+                monthly += max(_int(attrs.get("throughput")) - 125, 0) * EBS_GP3_PER_THROUGHPUT_USD
+            monthly *= _count(attrs)
             low_usd += monthly
             exp_usd += monthly
             high_usd += monthly

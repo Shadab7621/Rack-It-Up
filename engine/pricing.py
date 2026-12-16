@@ -46,7 +46,44 @@ EC2_HOURLY_USD: dict[str, float] = {
     "m6i.24xlarge": 4.608,
     "m6i.32xlarge": 6.144,
     "m6i.metal": 6.144,
+    # GPU instances
+    "g4dn.xlarge": 0.526,
+    "g4dn.12xlarge": 3.912,
+    "g5.xlarge": 1.006,
+    "g5.12xlarge": 5.672,
+    "g5.48xlarge": 16.288,
+    "p3.2xlarge": 3.06,
+    "p3.8xlarge": 12.24,
+    "p4d.24xlarge": 32.773,
+    "p5.48xlarge": 98.32,
 }
+
+# Provisioned storage performance, per month
+EBS_IOPS_PER_IOPS_USD = {"io1": 0.065, "io2": 0.065, "gp3": 0.005}  # gp3: only IOPS above 3000
+EBS_IO_PER_GB_USD = {"io1": 0.125, "io2": 0.125, "st1": 0.045, "sc1": 0.015}
+EBS_GP3_FREE_IOPS = 3000
+EBS_GP3_PER_THROUGHPUT_USD = 0.04  # per MB/s above 125
+
+MSK_BROKER_HOURLY_USD: dict[str, float] = {
+    "kafka.t3.small": 0.0456,
+    "kafka.m5.large": 0.21,
+    "kafka.m5.xlarge": 0.42,
+    "kafka.m5.2xlarge": 0.84,
+    "kafka.m5.4xlarge": 1.68,
+}
+SAGEMAKER_HOURLY_USD: dict[str, float] = {
+    "ml.t2.medium": 0.056,
+    "ml.m5.large": 0.134,
+    "ml.m5.xlarge": 0.269,
+    "ml.m5.2xlarge": 0.538,
+    "ml.c5.xlarge": 0.238,
+    "ml.g4dn.xlarge": 0.94,
+    "ml.g5.xlarge": 1.408,
+    "ml.g5.12xlarge": 7.09,
+    "ml.p3.2xlarge": 3.825,
+    "ml.p4d.24xlarge": 37.688,
+}
+KINESIS_SHARD_HOURLY_USD = 0.015
 
 RDS_HOURLY_USD: dict[str, float] = {
     "db.t3.micro": 0.017,

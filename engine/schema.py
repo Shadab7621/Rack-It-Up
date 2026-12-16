@@ -3,7 +3,7 @@
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr
 
 RiskLevel = Literal["none", "low", "medium", "high"]
 Severity = Literal["low", "medium", "high"]
@@ -23,7 +23,7 @@ class ParsedResource(BaseModel):
 
 # Findings a Terraform patch cannot fix (application code, or a plan action that needs a human decision).
 # They are reported and can block, but they are not sent to the AI and do not count toward patch verification.
-ADVISORY_RULES = frozenset({"unthrottled-ai-endpoint", "stateful-replacement", "stateful-deletion", "unpriced-resource"})
+ADVISORY_RULES = frozenset({"unthrottled-ai-endpoint", "stateful-replacement", "stateful-deletion", "unpriced-resource", "unexpanded-dynamic-block"})
 
 
 class PRMetadata(BaseModel):
@@ -125,3 +125,5 @@ class PreflightResult(BaseModel):
     verdict: Verdict = Field(default_factory=Verdict)
     ai: AIExplanation | None = None
     verification: VerificationResult | None = None
+    # Capacity settings per resource, kept out of the JSON; the verifier uses it to reject a patch that scales to zero.
+    _capacity: dict = PrivateAttr(default_factory=dict)

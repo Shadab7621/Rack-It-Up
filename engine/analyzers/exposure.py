@@ -21,7 +21,20 @@ POLICY_TYPES = {
     "aws_sqs_queue_policy": "SQS queue policy",
     "aws_sns_topic_policy": "SNS topic policy",
     "aws_kms_key": "KMS key policy",
+    "aws_secretsmanager_secret_policy": "Secrets Manager policy",
 }
+
+_ACCOUNT_IN_ARN = re.compile(r":(\d{12}):")
+
+
+def _own_accounts(resources: list[ParsedResource]) -> set[str]:
+    """Account ids that appear in the config outside trust policies, which is almost always the account itself."""
+    seen: set[str] = set()
+    for res in resources:
+        for key, value in res.attributes.items():
+            if key != "assume_role_policy":
+                seen.update(_ACCOUNT_IN_ARN.findall(str(value)))
+    return seen
 
 
 _WILDCARD_ACCOUNT = re.compile(r"^arn:aws[\w-]*:iam::\*:")
@@ -77,6 +90,7 @@ def _finding(rule: str, severity: str, res: ParsedResource, why: str) -> Finding
 
 def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
     findings: list[Finding] = []
+    own = _own_accounts(resources)
     for res in resources:
         attrs = res.attributes
         if res.type in POLICY_TYPES and _open_statements(attrs.get("policy")):
@@ -166,6 +180,7 @@ def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
                     for st in _parse_policy_doc(attrs.get("assume_role_policy"))
                     if st.get("Effect", "Allow") == "Allow" and not st.get("Condition")
                     for a in _external_accounts(st.get("Principal"))
+                    if not (set(_ACCOUNT_IN_ARN.findall(a + ":")) & own) and a not in own
                 }
             )
             if external:
@@ -229,6 +244,72 @@ def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
                         f"Search domain {res.address} is missing {', '.join(missing)}. Turn them on.",
                     )
                 )
+        if res.type == "aws_api_gateway_method" and str(attrs.get("authorization", "")).upper() == "NONE":
+            findings.append(
+                _finding(
+                    "api-gw-no-auth",
+                    "medium",
+                    res,
+                    f"API Gateway method {res.address} has authorization = NONE, so anyone can call it. "
+                    "Use IAM, a Cognito or Lambda authorizer, or an API key if it is meant to be public.",
+                )
+            )
+        elif res.type == "aws_apigatewayv2_route" and str(attrs.get("authorization_type", "NONE")).upper() == "NONE":
+            findings.append(
+                _finding(
+                    "api-gw-no-auth",
+                    "medium",
+                    res,
+                    f"API Gateway route {res.address} has no authorizer, so anyone can call it.",
+                )
+            )
+        elif res.type == "aws_lambda_permission" and attrs.get("principal") == "*" and not (
+            attrs.get("source_arn") or attrs.get("source_account")
+        ):
+            findings.append(
+                _finding(
+                    "lambda-public-permission",
+                    "high",
+                    res,
+                    f"{res.address} lets any principal invoke the function (principal \"*\" with no source_arn). "
+                    "Name the calling service and add source_arn.",
+                )
+            )
+        elif res.type == "aws_iam_access_key":
+            findings.append(
+                _finding(
+                    "iam-static-access-key",
+                    "medium",
+                    res,
+                    f"{res.address} creates a long-lived access key in Terraform, which ends up in state. "
+                    "Use a role or short-lived credentials.",
+                )
+            )
+        elif (
+            (res.type == "aws_snapshot_create_volume_permission" and attrs.get("account_id") == "all")
+            or (res.type == "aws_ami_launch_permission" and attrs.get("group") == "all")
+            or (res.type == "aws_db_snapshot_attribute" and "all" in (attrs.get("values_to_add") or []))
+        ):
+            findings.append(
+                _finding(
+                    "public-snapshot",
+                    "high",
+                    res,
+                    f"{res.address} shares a snapshot or image with every AWS account. "
+                    "Anyone can copy its data. Share with named account ids only.",
+                )
+            )
+        if attrs.get("_unexpanded_dynamic"):
+            findings.append(
+                _finding(
+                    "unexpanded-dynamic-block",
+                    "low",
+                    res,
+                    f"{res.address} builds {', '.join(attrs['_unexpanded_dynamic'])} blocks with a dynamic for_each that "
+                    "cannot be resolved from raw .tf, so Obex checked the block as written. The Action uses the plan "
+                    "JSON, which is fully expanded.",
+                )
+            )
         # A KMS key policy can also be open; the elif chain above would skip it, so check it here.
         if res.type == "aws_kms_key" and _open_statements(attrs.get("policy")) and not any(
             f.rule == "public-resource-policy" and f.resources == [res.address] for f in findings

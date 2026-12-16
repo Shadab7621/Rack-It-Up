@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import os
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -116,9 +117,36 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+MAX_BODY_BYTES = 8 * 1024 * 1024
+AI_RUNS_PER_HOUR = 30
+_ai_calls: dict[str, list[float]] = {}
+
+
+def _client_ip(request: Request) -> str:
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return (forwarded.split(",")[0].strip() if forwarded else "") or (request.client.host if request.client else "unknown")
+
+
+def _ai_allowed(ip: str) -> bool:
+    """Sliding one-hour window per client; over the limit the run still happens, just without the AI step."""
+    now = time.time()
+    recent = [t for t in _ai_calls.get(ip, []) if now - t < 3600]
+    if len(recent) >= AI_RUNS_PER_HOUR:
+        _ai_calls[ip] = recent
+        return False
+    recent.append(now)
+    _ai_calls[ip] = recent
+    if len(_ai_calls) > 5000:
+        _ai_calls.clear()
+    return True
+
+
 @app.post("/analyze")
-def analyze(req: AnalyzeRequest) -> dict[str, Any]:
+def analyze(req: AnalyzeRequest, request: Request) -> dict[str, Any]:
     """Run Obex on Terraform plan JSON or HCL, persist the run, and return Section 6 JSON + Markdown."""
+    if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
+        raise HTTPException(status_code=413, detail="Request body is larger than 8 MB.")
+    with_ai = req.with_ai and _ai_allowed(_client_ip(request))
     if req.plan is None and not req.tf_text.strip():
         raise HTTPException(
             status_code=422,
@@ -131,8 +159,8 @@ def analyze(req: AnalyzeRequest) -> dict[str, Any]:
             tf_text=req.tf_text,
             pr=req.pr or PRMetadata(),
             config_yaml=req.config_yaml,
-            with_ai=req.with_ai,
-            max_fix_rounds=req.max_fix_rounds,
+            with_ai=with_ai,
+            max_fix_rounds=min(req.max_fix_rounds, 2),
             py_sources=req.py_files,
         )
     except ValueError as exc:
