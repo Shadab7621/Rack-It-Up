@@ -1,6 +1,8 @@
 """Reproduce docs/BENCHMARK.md: run Checkov and Obex on the three demo plans.
 
-Setup (Checkov is not an Obex dependency):  pip install checkov
+Setup (Checkov is not an Obex dependency). Use a separate virtualenv: Checkov installs its own
+fork of the HCL parser (bc-python-hcl2) that overwrites python-hcl2 and breaks Obex's .tf parsing.
+    python -m venv .bench-venv && .bench-venv/bin/pip install checkov -r requirements.txt
 Run:                                        python scripts/benchmark_checkov.py
 """
 

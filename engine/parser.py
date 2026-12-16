@@ -206,6 +206,41 @@ def _expand_instances(refs: list[str], instances_by_base: dict[str, list[str]]) 
     return list(dict.fromkeys(out))
 
 
+_REGION_RE = re.compile(r"^[a-z]{2}(?:-[a-z]+)+-\d$")
+
+
+def _region_or_none(value: Any) -> str | None:
+    return value if isinstance(value, str) and _REGION_RE.match(value) else None
+
+
+def plan_regions(plan_data: dict[str, Any]) -> list[str]:
+    """Regions the plan's providers are configured for (literal values only)."""
+    found: list[str] = []
+    configs = (plan_data.get("configuration", {}) or {}).get("provider_config", {}) or {}
+    for conf in configs.values():
+        region = _region_or_none((((conf or {}).get("expressions") or {}).get("region") or {}).get("constant_value"))
+        if region:
+            found.append(region)
+    return list(dict.fromkeys(found))
+
+
+def hcl_regions(tf_text: str) -> list[str]:
+    """Regions set on `provider "aws"` blocks in raw HCL (literal values only)."""
+    found: list[str] = []
+    try:
+        parsed = hcl2.loads(tf_text)
+    except Exception:  # noqa: BLE001 - policy checks must never break analysis
+        return found
+    for block in parsed.get("provider", []) or []:
+        if isinstance(block, dict):
+            for attrs in block.values():
+                if isinstance(attrs, dict):
+                    region = _region_or_none(attrs.get("region"))
+                    if region:
+                        found.append(region)
+    return list(dict.fromkeys(found))
+
+
 def parse_plan_file(path: str | Path) -> list[ParsedResource]:
     """Load a `plan.json` file from disk and parse it."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))

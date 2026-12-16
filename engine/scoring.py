@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import yaml
@@ -35,15 +35,28 @@ def combine_risk(weights: list[int]) -> int:
     return round((1 - safe) * 100)
 
 
+def _str_list(value: Any) -> list[str]:
+    """Accept a YAML list or a single string and return clean strings."""
+    if isinstance(value, str):
+        value = [value]
+    if not isinstance(value, list):
+        return []
+    return [str(v).strip() for v in value if str(v).strip()]
+
+
 @dataclass
 class PreflightConfig:
-    """Policy thresholds loaded from `preflight.yml` in the target repo."""
+    """Team policy loaded from `preflight.yml` in the target repo."""
 
     monthly_budget: float | None = None
     cash_balance: float | None = None
     monthly_burn: float | None = None
     block_on: Severity = "high"
     approved: bool = False
+    allowed_regions: list[str] = field(default_factory=list)
+    required_tags: list[str] = field(default_factory=list)
+    require_encryption: bool = False
+    ignore_rules: list[str] = field(default_factory=list)
 
     @classmethod
     def from_yaml(cls, raw_yaml: str | None) -> "PreflightConfig":
@@ -59,6 +72,10 @@ class PreflightConfig:
             monthly_burn=data.get("monthly_burn"),
             block_on=block_on,  # type: ignore[arg-type]
             approved=bool(data.get("approved", False)),
+            allowed_regions=_str_list(data.get("allowed_regions")),
+            required_tags=_str_list(data.get("required_tags")),
+            require_encryption=bool(data.get("require_encryption", False)),
+            ignore_rules=_str_list(data.get("ignore_rules")),
         )
 
 

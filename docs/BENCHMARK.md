@@ -2,7 +2,7 @@
 
 Same inputs for both tools: the real `terraform plan` JSON files in `tests/fixtures/real_plans/`.
 Checkov 3.x, `terraform_plan` framework, default checks. Reproduce with `python scripts/benchmark_checkov.py`
-after `pip install checkov`.
+in a separate virtualenv with `pip install checkov` (Checkov ships its own HCL parser fork that conflicts with Obex's).
 
 | Demo | Checkov failed checks | Obex findings | Obex verdict | Risk | Cost impact |
 |---|---:|---:|---|---:|---|
