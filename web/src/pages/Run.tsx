@@ -7,6 +7,7 @@ import { CountUp } from "@/components/charts";
 import { fetchRun, fetchRunReport, fetchVerifiedRun } from "@/api";
 import type { Finding, PreflightResult } from "@/types";
 import { ObexGraph } from "@/components/graph/ObexGraph";
+import { PrTimeline } from "@/components/PrTimeline";
 import { useTheme } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, State } from "@/components/ui/card";
@@ -116,6 +117,8 @@ export function RunPage() {
           <Stat label="Blast radius" value={`${run.graph.blast_radius}`} />
         </div>
       </div>
+
+      <PrTimeline repo={run.pr.repo} number={run.pr.number} runId={run.run_id} />
 
       <Card>
         <CardHeader
