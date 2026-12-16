@@ -97,3 +97,4 @@
 - `12 Dec 2026`: PR #7 engine hardening, PR #8 real-plan validation and patch normalisation, PR #9 Obex rebrand and UI redesign (landing hero, dashboard, motion, dark mode), render deploy, PR #11 status-check fix.
 - `16 Dec 2026` (semi-final round): parser follows child modules, module inputs/outputs and `count`/`for_each` instance addresses (`tests/test_modules.py`).
 - `16 Dec 2026`: PR timeline on the run page (all commits of one pull request, oldest first). Demo PR obex-demo#4 has a blocked commit then the verified fix.
+- `16 Dec 2026`: team policy in preflight.yml (allowed_regions, required_tags, require_encryption, ignore_rules), `engine/analyzers/policy.py`, `tests/test_policy.py`.

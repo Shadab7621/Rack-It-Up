@@ -7,9 +7,10 @@ from typing import Any
 from engine.analyzers.attack_paths import analyze_attack_paths
 from engine.analyzers.cost_traps import analyze_cost_traps
 from engine.analyzers.hardening import analyze_hardening
+from engine.analyzers.policy import analyze_policy
 from engine.analyzers.secrets import analyze_secrets
 from engine.graph import build_graph, compute_choke_points, to_graph_data
-from engine.parser import parse_hcl, parse_plan
+from engine.parser import hcl_regions, parse_hcl, parse_plan, plan_regions
 from engine.schema import Finding, PRMetadata, ParsedResource, PreflightResult, RiskLevel
 from engine.scoring import PreflightConfig, SEVERITY_RANK, score_and_verdict
 
@@ -35,9 +36,11 @@ def analyze_resources(
     resources: list[ParsedResource],
     pr: PRMetadata | None = None,
     config_yaml: str | None = None,
+    regions: list[str] | None = None,
 ) -> PreflightResult:
     """Run graph builder, all deterministic analyzers, and scoring on parsed resources."""
     g = build_graph(resources)
+    cfg = PreflightConfig.from_yaml(config_yaml)
 
     raw_findings: list[Finding] = []
     raw_findings.extend(analyze_attack_paths(g, resources))
@@ -46,8 +49,18 @@ def analyze_resources(
     cost_findings, cost = analyze_cost_traps(resources)
     raw_findings.extend(cost_findings)
 
+    policy_findings = analyze_policy(resources, cfg, regions)
+    if any(f.rule == "encryption-required" for f in policy_findings):
+        # The policy rule is the stricter version of the built-in check; do not report both.
+        covered = {a for f in policy_findings if f.rule == "encryption-required" for a in f.resources}
+        raw_findings = [
+            f for f in raw_findings if not (f.rule == "unencrypted-rds" and set(f.resources) & covered)
+        ]
+    raw_findings.extend(policy_findings)
+    if cfg.ignore_rules:
+        raw_findings = [f for f in raw_findings if f.rule not in cfg.ignore_rules]
+
     findings = _assign_finding_ids(raw_findings)
-    cfg = PreflightConfig.from_yaml(config_yaml)
     verdict, updated_cost = score_and_verdict(findings, cost, cfg)
 
     node_risks = _compute_node_risks(findings)
@@ -71,7 +84,9 @@ def analyze_plan(
     config_yaml: str | None = None,
 ) -> PreflightResult:
     """Run the full deterministic pipeline on a `terraform show -json` plan dict."""
-    return analyze_resources(parse_plan(plan_data), pr=pr, config_yaml=config_yaml)
+    return analyze_resources(
+        parse_plan(plan_data), pr=pr, config_yaml=config_yaml, regions=plan_regions(plan_data)
+    )
 
 
 def analyze_hcl(
@@ -80,7 +95,9 @@ def analyze_hcl(
     config_yaml: str | None = None,
 ) -> PreflightResult:
     """Run the full deterministic pipeline on raw Terraform HCL (.tf) text."""
-    return analyze_resources(parse_hcl(tf_text), pr=pr, config_yaml=config_yaml)
+    return analyze_resources(
+        parse_hcl(tf_text), pr=pr, config_yaml=config_yaml, regions=hcl_regions(tf_text)
+    )
 
 
 def run_preflight(

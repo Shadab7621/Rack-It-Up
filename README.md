@@ -53,6 +53,8 @@ Run them from the **Try it** page, or in the [demo repo](https://github.com/Shad
 
 `attack-path` · `public-db` · `open-all-ports` · `open-sensitive-port` (SSH, RDP, databases) · `public-s3-bucket` · `s3-no-public-access-block` · `iam-admin-policy` · `unencrypted-rds` · `imdsv1-enabled` · `hardcoded-secret-attr` · `nat-gateway-cost-trap` · `gp2-instead-of-gp3` · `unattached-eip` · `oversized-instance` · `oversized-rds` · `unbounded-log-retention` · `unthrottled-ai-endpoint` (paid-AI endpoints with no cache or rate limit, found with Python `ast`)
 
+Team policy rules, off until configured: `region-not-allowed` · `missing-required-tags` · `encryption-required`
+
 ## Quick start
 
 ```bash
@@ -96,6 +98,17 @@ cash_balance: 1500000
 monthly_burn: 120000
 block_on: high
 ```
+
+The same file carries your team's policy. Every key is optional, and nothing is checked unless you set it:
+
+```yaml
+allowed_regions: [ap-south-1]        # blocks any other provider region or resource placement
+required_tags: [owner, env]          # one finding listing every taggable resource missing a tag
+require_encryption: true             # databases and EBS volumes must be encrypted at rest (high)
+ignore_rules: [gp2-instead-of-gp3]   # rule ids your team has decided to accept
+```
+
+Policy findings go through the same deterministic verdict and the same verifier, so a fix is only accepted if it also satisfies the policy.
 
 **For coding agents:** `python -m engine.mcp_server` exposes `analyze_terraform` and `verify_fix` over MCP, so an agent can check its own Terraform before opening a PR.
 
