@@ -42,35 +42,84 @@ export function Delta({ now, prev, invert = false, unit = "" }: { now: number; p
 }
 
 /* ---------- Sparkline ---------- */
+type Pt = readonly [number, number];
+
+/** Smooth path through the points that never overshoots them (monotone cubic), so a line never leaves the chart. */
+function monotonePath(pts: Pt[]): string {
+  const n = pts.length;
+  const dx: number[] = [], m: number[] = [];
+  for (let i = 0; i < n - 1; i++) { dx.push(pts[i + 1][0] - pts[i][0]); m.push((pts[i + 1][1] - pts[i][1]) / (dx[i] || 1)); }
+  const t: number[] = [m[0]];
+  for (let i = 1; i < n - 1; i++) t.push(m[i - 1] * m[i] <= 0 ? 0 : (m[i - 1] + m[i]) / 2);
+  t.push(m[n - 2]);
+  for (let i = 0; i < n - 1; i++) {
+    if (m[i] === 0) { t[i] = 0; t[i + 1] = 0; continue; }
+    const a = t[i] / m[i], b = t[i + 1] / m[i], h = Math.hypot(a, b);
+    if (h > 3) { t[i] = (3 * a * m[i]) / h; t[i + 1] = (3 * b * m[i]) / h; }
+  }
+  let d = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const k = dx[i] / 3;
+    d += ` C${(pts[i][0] + k).toFixed(1)} ${(pts[i][1] + t[i] * k).toFixed(1)} ${(pts[i + 1][0] - k).toFixed(1)} ${(pts[i + 1][1] - t[i + 1] * k).toFixed(1)} ${pts[i + 1][0].toFixed(1)} ${pts[i + 1][1].toFixed(1)}`;
+  }
+  return d;
+}
+
 export function Sparkline({ data, tone = "ink", height = 48, label }: { data: number[]; tone?: "ink" | "bad" | "good" | "warn"; height?: number; label: string }) {
-  const { ref, show, hide, view } = useTip();
-  const [hi, setHi] = useState<number | null>(null);
+  const wrap = useRef<HTMLDivElement>(null);
+  const measure = useRef<SVGPathElement>(null);
+  const [w, setW] = useState(200);
+  const [cur, setCur] = useState<{ x: number; y: number; i: number } | null>(null);
+  // Draw in real pixels (no stretched viewBox) so dots stay round and strokes stay crisp.
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(Math.max(80, el.clientWidth)));
+    ro.observe(el);
+    setW(Math.max(80, el.clientWidth));
+    return () => ro.disconnect();
+  }, []);
   if (data.length < 2) return <div style={{ height }} />;
-  const w = 200, pad = 3;
+  const padX = 6, padY = 8;
   const min = Math.min(...data), max = Math.max(...data), span = max - min || 1;
-  const pts = data.map((v, i) => [pad + (i / (data.length - 1)) * (w - 2 * pad), pad + (1 - (v - min) / span) * (height - 2 * pad)] as const);
-  // smooth curve through the points (Catmull-Rom to Bezier)
-  const line = pts.map((p, i) => {
-    if (i === 0) return `M${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-    const p0 = pts[i - 2] ?? pts[i - 1], p1 = pts[i - 1], p3 = pts[i + 1] ?? p;
-    const c1 = [p1[0] + (p[0] - p0[0]) / 6, p1[1] + (p[1] - p0[1]) / 6], c2 = [p[0] - (p3[0] - p1[0]) / 6, p[1] - (p3[1] - p1[1]) / 6];
-    return `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p[0].toFixed(1)} ${p[1].toFixed(1)}`;
-  }).join(" ");
+  const pts: Pt[] = data.map((v, i) => [padX + (i / (data.length - 1)) * (w - 2 * padX), padY + (1 - (v - min) / span) * (height - 2 * padY)] as const);
+  const line = monotonePath(pts);
+  const last = pts[pts.length - 1];
   const gid = `sg-${label.replace(/\W/g, "")}`;
   const color = `var(--${tone === "ink" ? "t2" : tone})`;
+
+  // Follow the cursor along the curve itself: x is the cursor, y is read off the path, the value shown is the nearest point.
+  const onMove = (e: React.PointerEvent) => {
+    const r = wrap.current?.getBoundingClientRect();
+    const el = measure.current;
+    if (!r || !el) return;
+    const x = Math.min(last[0], Math.max(pts[0][0], e.clientX - r.left));
+    let lo = 0, hi = el.getTotalLength();
+    for (let k = 0; k < 20; k++) { const mid = (lo + hi) / 2; if (el.getPointAtLength(mid).x < x) lo = mid; else hi = mid; }
+    const y = el.getPointAtLength(hi).y;
+    let i = 0, best = Infinity;
+    pts.forEach((p, k) => { const dd = Math.abs(p[0] - x); if (dd < best) { best = dd; i = k; } });
+    setCur({ x, y, i });
+  };
+
   return (
-    <div ref={ref} className="relative" onMouseLeave={() => { hide(); setHi(null); }}>
-      <svg viewBox={`0 0 ${w} ${height}`} width="100%" height={height} role="img" aria-label={`${label}: ${data.join(", ")}`} preserveAspectRatio="none">
-        <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.22" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient></defs>
-        <path d={`${line} L${pts[pts.length - 1][0]} ${height} L${pts[0][0]} ${height} Z`} fill={`url(#${gid})`} style={{ animation: "rise 900ms var(--ease) 300ms both" }} />
-        <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" pathLength={1} strokeDasharray={1} style={{ ["--len" as string]: 1, animation: "draw 900ms var(--ease) 150ms both" }} />
-        {pts.map((p, i) => (
-          <rect key={i} x={p[0] - 10} y={0} width={20} height={height} fill="transparent" onMouseMove={(e) => { setHi(i); show(e, <span className="tnum">{label}: <b>{data[i].toLocaleString("en-IN")}</b></span>); }} />
-        ))}
-        {hi !== null && (<g pointerEvents="none"><line x1={pts[hi][0]} x2={pts[hi][0]} y1={0} y2={height} stroke={color} strokeWidth="1" strokeDasharray="3 3" opacity="0.6" vectorEffect="non-scaling-stroke" /><circle cx={pts[hi][0]} cy={pts[hi][1]} r="5" fill={color} stroke="var(--surface)" strokeWidth="2.5" /></g>)}
-        <circle cx={pts[pts.length - 1][0]} cy={pts[pts.length - 1][1]} r="3" fill={color} stroke="var(--surface)" strokeWidth="2" />
+    <div ref={wrap} className="relative touch-pan-y" style={{ height }} onPointerMove={onMove} onPointerLeave={() => setCur(null)}>
+      <svg width={w} height={height} viewBox={`0 0 ${w} ${height}`} role="img" aria-label={`${label}: ${data.join(", ")}`} className="block overflow-visible">
+        <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity="0.26" /><stop offset="1" stopColor={color} stopOpacity="0" /></linearGradient></defs>
+        <path d={`${line} L${last[0]} ${height} L${pts[0][0]} ${height} Z`} fill={`url(#${gid})`} style={{ animation: "fade-in 700ms var(--ease) 250ms both" }} />
+        <path ref={measure} d={line} fill="none" stroke="none" />
+        <path d={line} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" pathLength={1} strokeDasharray={1} style={{ ["--len" as string]: 1, animation: "draw 900ms var(--ease) 150ms both" }} />
+        {cur && <line x1={cur.x} x2={cur.x} y1={0} y2={height} stroke={color} strokeWidth="1" strokeDasharray="3 3" opacity="0.5" pointerEvents="none" />}
+        <circle cx={last[0]} cy={last[1]} r="3.5" fill={color} stroke="var(--surface)" strokeWidth="2" style={{ opacity: cur ? 0.35 : 1, transition: "opacity 150ms" }} />
+        {cur && <circle cx={cur.x} cy={cur.y} r="5" fill={color} stroke="var(--surface)" strokeWidth="2.5" pointerEvents="none" />}
       </svg>
-      {view}
+      <div
+        className="pointer-events-none absolute left-0 top-0 z-10 whitespace-nowrap rounded-control border border-line bg-surface px-2.5 py-1.5 text-[13px] shadow-[0_6px_20px_rgb(0_0_0/0.10)]"
+        style={{ transform: `translate(${cur?.x ?? 0}px, ${(cur?.y ?? 0) - 12}px) translate(${(cur?.x ?? 0) < w * 0.3 ? "-12%" : (cur?.x ?? 0) > w * 0.7 ? "-88%" : "-50%"}, -100%)`, opacity: cur ? 1 : 0, transition: "opacity 120ms var(--ease), transform 90ms var(--ease)" }}
+        aria-hidden="true"
+      >
+        {cur && <span className="tnum">{label}: <b>{data[cur.i].toLocaleString("en-IN")}</b></span>}
+      </div>
     </div>
   );
 }
@@ -127,7 +176,7 @@ export function BarList({ rows, unit = "" }: { rows: { label: string; value: num
 export function RangeBars({ items, fmt }: { items: { label: string; low: number; exp: number; high: number }[]; fmt: (n: number) => string }) {
   const { ref, show, hide, view } = useTip();
   const [hc, setHc] = useState<number | null>(null);
-  const W = 560, H = 190, L = 44, B = 24, T = 8;
+  const W = 560, H = 190, L = 64, B = 24, T = 8;
   const max = Math.max(1, ...items.map((i) => i.high)) * 1.08;
   const y = (v: number) => T + (1 - v / max) * (H - T - B);
   const step = (W - L) / items.length;
@@ -159,7 +208,7 @@ export function RangeBars({ items, fmt }: { items: { label: string; low: number;
 export function PairBars({ items, fmt, beforeLabel, afterLabel }: { items: { label: string; before: number; after: number }[]; fmt: (n: number) => string; beforeLabel: string; afterLabel: string }) {
   const { ref, show, hide, view } = useTip();
   const [hc, setHc] = useState<number | null>(null);
-  const W = 560, H = 190, L = 36, B = 24, T = 8;
+  const W = 560, H = 190, L = 64, B = 24, T = 8;
   const max = Math.max(1, ...items.map((i) => Math.max(i.before, i.after))) * 1.1;
   const y = (v: number) => T + (1 - v / max) * (H - T - B);
   const step = (W - L) / items.length;

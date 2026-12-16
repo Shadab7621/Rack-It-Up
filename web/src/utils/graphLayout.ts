@@ -50,6 +50,34 @@ function computeAttackNodeSet(findings: Finding[]): Set<string> {
   return nodes;
 }
 
+export const COL_SPACING = 320;
+/** On a phone the graph is framed at a readable zoom and panned sideways instead of shrunk to fit. */
+export const MOBILE_ZOOM = 0.55;
+export const isNarrow = () => typeof window !== "undefined" && window.innerWidth < 640;
+const ROW_SPACING = 96;
+
+/** Height that fits the graph at the zoom it will be framed at, for the tallest of the graphs shown (so toggling the fix never resizes the box). */
+export function graphHeight(...graphs: (GraphData | null | undefined)[]): number {
+  let need = 300;
+  for (const g of graphs) {
+    if (!g || g.nodes.length === 0) continue;
+    const per = new Map<number, number>();
+    for (const n of g.nodes) per.set(getColumnForNode(n), (per.get(getColumnForNode(n)) ?? 0) + 1);
+    const cols = per.size, rows = Math.max(...per.values());
+    const width = (cols - 1) * COL_SPACING + 200;
+    const zoom = isNarrow() ? MOBILE_ZOOM : Math.min(1.3, 1100 / width);
+    need = Math.max(need, ((rows - 1) * ROW_SPACING + 76) * zoom + 170);
+  }
+  return Math.min(620, Math.round(need));
+}
+
+export interface InfraEdgeData extends Record<string, unknown> {
+  label: string;
+  color: string;
+  /** edge that exists before the fix and is gone after it */
+  cut: boolean;
+}
+
 export function buildFlowElements(
   graph: GraphData,
   findings: Finding[],
@@ -57,9 +85,11 @@ export function buildFlowElements(
     verifiedMode: boolean;
     selectedNodeId: string | null;
     palette: Palette;
+    /** the run's own graph; in verified mode its edges missing from `graph` are drawn as cut */
+    baseGraph?: GraphData;
   }
 ): { nodes: Node<InfraNodeData>[]; edges: Edge[] } {
-  const { verifiedMode, selectedNodeId, palette } = options;
+  const { verifiedMode, selectedNodeId, palette, baseGraph } = options;
   const attackEdgeKeys = computeAttackEdgeSet(findings);
   const attackNodeSet = computeAttackNodeSet(findings);
   const chokeSet = new Set(graph.choke_points);
@@ -73,14 +103,16 @@ export function buildFlowElements(
     columns.set(col, list);
   }
 
-  const colSpacingX = 262;
-  const rowSpacingY = 96;
+  const colSpacingX = COL_SPACING;
+  const rowSpacingY = ROW_SPACING;
 
   const flowNodes: Node<InfraNodeData>[] = [];
   const sortedCols = Array.from(columns.keys()).sort((a, b) => a - b);
 
-  for (const col of sortedCols) {
-    const colNodes = columns.get(col) || [];
+  // Empty columns are skipped, so a 3-column graph is not stretched across 5 columns.
+  sortedCols.forEach((colKey, ordinal) => {
+    const col = ordinal;
+    const colNodes = columns.get(colKey) || [];
     const totalHeight = (colNodes.length - 1) * rowSpacingY;
     const startY = -totalHeight / 2;
 
@@ -102,9 +134,25 @@ export function buildFlowElements(
         },
       });
     });
-  }
+  });
 
-  const flowEdges: Edge[] = graph.edges.map((edge: GraphEdgeData, index: number) => {
+  const nodeIds = new Set(graph.nodes.map((n) => n.id));
+  const present = new Set(graph.edges.map((e) => `${e.from}->${e.to}`));
+  const cutEdges: GraphEdgeData[] =
+    verifiedMode && baseGraph
+      ? baseGraph.edges.filter((e) => !present.has(`${e.from}->${e.to}`) && nodeIds.has(e.from) && nodeIds.has(e.to))
+      : [];
+
+  const cutFlow: Edge[] = cutEdges.map((edge) => ({
+    id: `cut-${edge.from}->${edge.to}`,
+    type: "obex",
+    source: edge.from,
+    target: edge.to,
+    style: { stroke: palette.t2, strokeWidth: 1.75, strokeDasharray: "6 5", opacity: 0.9 },
+    data: { label: edge.label || edge.kind, color: palette.t2, cut: true } satisfies InfraEdgeData,
+  }));
+
+  const flowEdges: Edge[] = graph.edges.map((edge: GraphEdgeData) => {
     const key = `${edge.from}->${edge.to}`;
     const isAttackEdge = !allClean && attackEdgeKeys.has(key);
     const isChoke = !allClean && chokeSet.has(`${edge.from} -> ${edge.to}`);
@@ -118,25 +166,15 @@ export function buildFlowElements(
           : palette.t3;
 
     return {
-      id: `e-${index}-${edge.from}-${edge.to}`,
+      id: `e-${edge.from}->${edge.to}`,
+      type: "obex",
       source: edge.from,
       target: edge.to,
-      label: isChoke ? `${edge.label || edge.kind} (choke)` : edge.label || edge.kind,
-      animated: false,
-      zIndex: 20,
       style: {
         stroke,
         strokeWidth: isAttackEdge ? 2.5 : 1.75,
       },
-      labelStyle: {
-        fill: isAttackEdge ? palette.bad : allClean ? palette.good : palette.t3,
-        fontSize: 11,
-        fontFamily: "JetBrains Mono Variable, monospace",
-        fontWeight: 500,
-      },
-      labelBgStyle: { fill: palette.surface, fillOpacity: 1 },
-      labelBgPadding: [6, 3],
-      labelBgBorderRadius: 4,
+      data: { label: edge.label || edge.kind, color: isAttackEdge ? palette.bad : allClean ? palette.good : isChoke ? palette.warn : palette.t3, cut: false } satisfies InfraEdgeData,
       markerEnd: {
         type: MarkerType.ArrowClosed,
         color: stroke,
@@ -146,5 +184,5 @@ export function buildFlowElements(
     };
   });
 
-  return { nodes: flowNodes, edges: flowEdges };
+  return { nodes: flowNodes, edges: [...cutFlow, ...flowEdges] };
 }

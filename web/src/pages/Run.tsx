@@ -7,6 +7,7 @@ import { CountUp } from "@/components/charts";
 import { fetchRun, fetchRunReport, fetchVerifiedRun } from "@/api";
 import type { Finding, PreflightResult } from "@/types";
 import { ObexGraph } from "@/components/graph/ObexGraph";
+import { graphHeight } from "@/utils/graphLayout";
 import { PrTimeline } from "@/components/PrTimeline";
 import { useTheme } from "@/components/ThemeToggle";
 import { Badge } from "@/components/ui/badge";
@@ -138,16 +139,17 @@ export function RunPage() {
             </label>
           }
         />
-        <div className="relative h-[480px] overflow-hidden md:h-[620px]">
+        <div className="relative overflow-hidden" style={{ height: graphHeight(run.graph, verified?.graph) }}>
           <AnimatePresence>
             <motion.div key={String(showFix)} className="pointer-events-none absolute inset-y-0 z-10 w-24" style={{ background: `linear-gradient(90deg, transparent, color-mix(in srgb, ${showFix ? "var(--good)" : "var(--bad)"} 22%, transparent), transparent)` }} initial={{ left: "-10%", opacity: 1 }} animate={{ left: "110%", opacity: 0.9 }} exit={{ opacity: 0 }} transition={{ duration: 1.1, ease: [0.4, 0, 0.2, 1] }} />
           </AnimatePresence>
-          <ObexGraph graph={active.graph} findings={findings} verified={showFix && !!verified} selected={selected} onSelect={setSelected} theme={theme} />
+          <ObexGraph graph={active.graph} baseGraph={run.graph} findings={findings} verified={showFix && !!verified} selected={selected} onSelect={setSelected} theme={theme} />
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t border-line px-4 py-3 text-[13px] text-t2">
           {run.graph.choke_points.length > 0 ? (
             <><span className="text-t3">Cut here:</span>{run.graph.choke_points.slice(0, 3).map((c) => <span key={c} className="mono rounded-control bg-warn/10 px-2 py-0.5 text-warn">{c}</span>)}</>
           ) : <span className="text-t3">No single edge cuts the path.</span>}
+          {showFix && verified && <span className="ml-auto flex items-center gap-2 text-t3"><i className="inline-block h-0 w-5 border-t border-dashed border-t3" aria-hidden />route removed by the fix</span>}
         </div>
       </Card>
 
