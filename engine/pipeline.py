@@ -6,6 +6,7 @@ from typing import Any
 
 from engine.analyzers.attack_paths import analyze_attack_paths
 from engine.analyzers.cost_traps import analyze_cost_traps
+from engine.analyzers.destructive import analyze_destructive
 from engine.analyzers.exposure import analyze_exposure
 from engine.analyzers.hardening import analyze_hardening
 from engine.analyzers.policy import analyze_policy
@@ -95,7 +96,7 @@ def analyze_plan(
         pr=pr,
         config_yaml=config_yaml,
         regions=plan_regions(plan_data),
-        extra_findings=analyze_python_sources(py_sources),
+        extra_findings=analyze_destructive(plan_data) + analyze_python_sources(py_sources),
     )
 
 
