@@ -132,6 +132,27 @@ def _upsert_pr_comment(repo: str, pr_number: int, token: str, body: str) -> None
     _github_request(comments_url, token, method="POST", payload={"body": marked_body})
 
 
+def _publish(repo: str, pr_number: int, token: str, markdown: str) -> None:
+    """Post the PR comment; when the token cannot write (a pull request from a fork), use the job summary."""
+    if token and repo and pr_number:
+        try:
+            _upsert_pr_comment(repo, pr_number, token, markdown)
+            return
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (401, 403, 404):
+                raise
+            print(
+                f"::warning::Could not comment on the pull request (HTTP {exc.code}). "
+                "This is normal for pull requests from forks, where GitHub gives the workflow a read-only token. "
+                "The report is in the job summary."
+            )
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as fh:
+            fh.write(markdown + "\n")
+    print(markdown)
+
+
 def run_action(
     plan_path: Path,
     config_path: Path | None = None,
@@ -156,13 +177,16 @@ def run_action(
         tf_text = collect_tf_text(tf_root) if tf_root else ""
         py_files = collect_py_files(tf_root) if tf_root else {}
         result_dict = _call_preflight_api(api_url, plan_data, pr_meta, config_yaml, tf_text, py_files)
-        from engine.report import render_pr_comment
-        from engine.schema import PreflightResult
+        # The API returns the finished comment, so this path needs nothing from the engine package.
+        markdown = result_dict.get("markdown_report")
+        if not markdown:
+            from engine.report import render_pr_comment
+            from engine.schema import PreflightResult
 
-        result = PreflightResult.model_validate(result_dict)
-        dash = f"{dashboard_url.rstrip('/')}/runs/{result.run_id}" if dashboard_url else ""
-        markdown = result_dict.get("markdown_report") or render_pr_comment(result, dashboard_url=dash)
-        decision = result.verdict.decision
+            result = PreflightResult.model_validate(result_dict)
+            dash = f"{dashboard_url.rstrip('/')}/runs/{result.run_id}" if dashboard_url else ""
+            markdown = render_pr_comment(result, dashboard_url=dash)
+        decision = (result_dict.get("verdict") or {}).get("decision", "allow")
     else:
         from engine.pipeline import run_preflight
         from engine.report import render_pr_comment
@@ -180,11 +204,7 @@ def run_action(
         markdown = render_pr_comment(result, dashboard_url=dash)
         decision = result.verdict.decision
 
-    token = os.environ.get("GITHUB_TOKEN", "").strip()
-    if token and repo and pr_number:
-        _upsert_pr_comment(repo, pr_number, token, markdown)
-    else:
-        print(markdown)
+    _publish(repo, pr_number, os.environ.get("GITHUB_TOKEN", "").strip(), markdown)
 
     return 1 if decision == "block" else 0
 

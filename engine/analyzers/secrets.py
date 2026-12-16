@@ -26,11 +26,23 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
     ("openai-or-api-key", re.compile(r"sk-[A-Za-z0-9]{20,}")),
     ("private-key-pem", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
     ("credential-url", re.compile(r"\b[a-z][a-z0-9+.-]*://[^\s:/@${}]+:[^\s@/${}]{3,}@")),
-    ("hardcoded-env-secret", re.compile(r"(?i)(?:PASSWORD|SECRET|API_KEY|TOKEN)\s*=\s*['\"]?[^\s'\"${}]{6,}")),
+    ("env-secret", re.compile(r"(?i)(?:PASSWORD|SECRET|API_KEY|TOKEN)\s*=\s*['\"]?[^\s'\"${}]{6,}")),
 ]
 
 
 _SECRET_KEY_RE = re.compile(r"(password|passwd|secret|api_?key|token)$", re.I)
+
+
+_PLACEHOLDER = re.compile(
+    r"(?i)^(change[-_ ]?me\w*|placeholder\w*|example\w*|dummy\w*|todo\w*|replace[-_ ]?me\w*|"
+    r"fixme\w*|x{3,}|your[-_ ].*|<.*>|\*{3,}|password|secret|test(123)?|temp(orary)?|default)$"
+)
+_ENV_VALUE = re.compile(r"(?i)(?:PASSWORD|SECRET|API_KEY|TOKEN)\s*=\s*['\"]?([^\s'\"${}]+)")
+
+
+def _is_placeholder(value: str) -> bool:
+    v = value.strip().strip("'\"")
+    return bool(_PLACEHOLDER.match(v)) or any(w in v.lower() for w in ("placeholder", "changeme", "override_later"))
 
 
 _INTERPOLATION = re.compile(r"\$\{[^{}]*\}")
@@ -78,14 +90,20 @@ def analyze_secrets(resources: list[ParsedResource]) -> list[Finding]:
                 if "attr:" + key in flagged:
                     continue
                 flagged.add("attr:" + key)
+                placeholder = _is_placeholder(value)
                 findings.append(
                     Finding(
                         id="",
-                        rule="hardcoded-secret-attr",
-                        severity="high",
+                        rule="hardcoded-placeholder-secret" if placeholder else "hardcoded-secret-attr",
+                        severity="medium" if placeholder else "high",
                         resources=[res.address],
                         path=[res.address],
-                        why=f"Resource {res.address} has a hard-coded '{key}' attribute.",
+                        why=(
+                            f"Resource {res.address} sets '{key}' to a placeholder value. It is not a real secret, but if nobody "
+                            "overrides it the default ships to production and sits in state."
+                            if placeholder
+                            else f"Resource {res.address} has a hard-coded '{key}' attribute."
+                        ),
                     )
                 )
                 continue
@@ -93,6 +111,21 @@ def analyze_secrets(resources: list[ParsedResource]) -> list[Finding]:
             seen: set[str] = set()
             for pattern_name, regex in SECRET_PATTERNS:
                 if pattern_name not in seen and regex.search(literal):
+                    if pattern_name == "env-secret":
+                        m = _ENV_VALUE.search(literal)
+                        if m and _is_placeholder(m.group(1)):
+                            seen.add(pattern_name)
+                            findings.append(
+                                Finding(
+                                    id="",
+                                    rule="hardcoded-placeholder-secret",
+                                    severity="medium",
+                                    resources=[res.address],
+                                    path=[res.address],
+                                    why=f"Resource {res.address} sets a secret in '{key}' to a placeholder value; make sure it is overridden before it ships.",
+                                )
+                            )
+                            continue
                     seen.add(pattern_name)
                     findings.append(
                         Finding(

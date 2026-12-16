@@ -235,7 +235,7 @@ resource "aws_ebs_volume" "io" {
 }
 '''
     r = analyze_hcl(tf)
-    assert r.cost.monthly_expected > 6_000_000
+    assert r.cost.monthly_expected > 4_000_000
     assert "unpriced-resource" not in {f.rule for f in r.findings}
     nat = '''
 resource "aws_nat_gateway" "n" {

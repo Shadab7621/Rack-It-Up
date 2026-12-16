@@ -39,7 +39,10 @@ v2 is everything added after the first submission, driven by benchmarking Obex a
 - **Benchmarks.** Checkov raises 58 findings and tfsec 39 on the three demos, Obex 15. Costs are within ±20% of Infracost. Obex raises 0 findings on 7 hardened configs. See [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
 - **Silent-drain wave.** Auto Scaling groups built from launch templates (priced, with IMDSv1 and unencrypted EBS flagged), Redshift, ElastiCache and OpenSearch (priced and checked for exposure and encryption), idle Lambda provisioned concurrency, Fargate services, roles that trust another account with no condition, `iam:PassRole` and other privilege-escalation actions on every resource, broad managed policies such as `PowerUserAccess`, credentials hidden next to a `${...}` interpolation, GitHub and Google tokens, EKS node groups with a small desired size but a huge max, `.metal` instances, and a NAT gateway no longer treated as cheap because of an Interface endpoint.
 - **Found by an independent audit.** `Action = "*"` on a named resource, public S3 ACLs set through `aws_s3_bucket_acl`, `dynamic` blocks (expanded from literals and variable defaults), security-group-to-security-group chains in the attack path, unauthenticated API Gateway methods, `aws_lambda_permission` for any principal, Secrets Manager resource policies, static IAM access keys, snapshots and AMIs shared with everyone, GPU instances, `io2` provisioned IOPS, MSK, SageMaker and Kinesis pricing, and `count` on NAT gateways and load balancers. The verifier now rejects a fix that scales a service to zero, `/analyze` caps the request size and rate-limits the AI step per client, and pull-request text is fenced as untrusted data in the Gemini prompt.
-- **v2 totals: 45 built-in rules and 128 tests.**
+- **Compute paths and logging.** Attack paths now run through Lambda function URLs, API Gateway, ECS services behind a public load balancer and public EKS clusters, not only EC2. Flow-log and audit-trail requirements are opt-in team policy, because only your own policy can say they are needed.
+- **Fork pull requests.** When GitHub gives the workflow a read-only token, the Action writes the report to the job summary instead of failing, and still fails the check on a block. In API mode it no longer needs the `engine` package.
+- **Prices in your region.** The price table is now Asia Pacific (Mumbai), read from Infracost's price list (it was us-east-1). RDS storage and the EKS control plane are priced. Against Infracost in the same region the demos are within 20% again: 4,014, 21,700 and 1,836 a month against 4,091, 18,335 and 1,836.
+- **v2 totals: 47 built-in rules and 136 tests.**
 
 ## How it works
 
@@ -59,16 +62,16 @@ v2 is everything added after the first submission, driven by benchmarking Obex a
 | Demo | What is wrong | Result |
 |---|---|---|
 | **Attack path** | Public ALB, a server with an admin IAM role, an unencrypted RDS database | Score 90, 4 findings, fixed to 0 |
-| **Cost trap** | NAT gateway, an oversized instance, a legacy volume, an unattached IP | Score 47, 6 findings, fixed to 0, saves about INR 11,500 a month |
+| **Cost trap** | NAT gateway, an oversized instance, a legacy volume, an unattached IP | Score 47, 6 findings, fixed to 0, saves about INR 12,400 a month |
 | **AI-written Terraform** | Reads fine in review but has a hard-coded password, open SSH and a public bucket | Score 93, 5 findings, fixed to 0 |
 
 Run them from the **Try it** page, or in the [demo repo](https://github.com/Shadab7621/obex-demo) where each one is a real pull request with a comment from the Action.
 
 ## Rules it checks
 
-`attack-path` · `public-db` · `open-all-ports` · `open-sensitive-port` (SSH, RDP, databases) · `public-s3-bucket` · `s3-no-public-access-block` · `iam-admin-policy` · `unencrypted-rds` · `imdsv1-enabled` · `hardcoded-secret-attr` · `nat-gateway-cost-trap` · `gp2-instead-of-gp3` · `unattached-eip` · `oversized-instance` · `oversized-rds` · `unbounded-log-retention` · `unthrottled-ai-endpoint` (paid-AI endpoints with no cache or rate limit, found with Python `ast`; runs on the `.py` files the Action sends, reported but never auto-fixed) · `public-resource-policy` (S3, SQS, SNS, KMS policy open to `*` with no condition) · `lambda-url-no-auth` · `eks-public-endpoint` · `rds-no-backups` · `kms-rotation-disabled` · `iam-public-trust` (a role any AWS account can assume) · `iam-service-wildcard` (`iam:*`, `rds:*` and similar on every resource) · `dynamodb-no-pitr` · `oversized-node-group` (EKS) · `stateful-replacement` / `stateful-deletion` (a plan that destroys or recreates a database, bucket, volume or table; reported for a human, never auto-fixed) · `unpriced-resource` (an instance size missing from the price table) · `iam-external-trust` (a role trusting another account with no ExternalId or org condition) · `iam-privilege-escalation` (`iam:PassRole`, `iam:CreateAccessKey`, `iam:AttachRolePolicy` and similar on every resource) · `broad-secrets-access` · `iam-broad-managed-policy` (`PowerUserAccess`, `IAMFullAccess`, any `*FullAccess`) · `unencrypted-ebs` · `unencrypted-data-service` (Redshift, ElastiCache, OpenSearch) · `public-redshift` · `oversized-fleet` (Auto Scaling groups) · `oversized-data-cluster` · `idle-provisioned-concurrency` (Lambda) · `oversized-fargate-service` · `api-gw-no-auth` · `lambda-public-permission` · `iam-static-access-key` · `public-snapshot` · `unexpanded-dynamic-block` (a `dynamic` block whose `for_each` cannot be resolved from raw `.tf`)
+`attack-path` · `public-db` · `open-all-ports` · `open-sensitive-port` (SSH, RDP, databases) · `public-s3-bucket` · `s3-no-public-access-block` · `iam-admin-policy` · `unencrypted-rds` · `imdsv1-enabled` · `hardcoded-secret-attr` · `nat-gateway-cost-trap` · `gp2-instead-of-gp3` · `unattached-eip` · `oversized-instance` · `oversized-rds` · `unbounded-log-retention` · `unthrottled-ai-endpoint` (paid-AI endpoints with no cache or rate limit, found with Python `ast`; runs on the `.py` files the Action sends, reported but never auto-fixed) · `public-resource-policy` (S3, SQS, SNS, KMS policy open to `*` with no condition) · `lambda-url-no-auth` · `eks-public-endpoint` · `rds-no-backups` · `kms-rotation-disabled` · `iam-public-trust` (a role any AWS account can assume) · `iam-service-wildcard` (`iam:*`, `rds:*` and similar on every resource) · `dynamodb-no-pitr` · `oversized-node-group` (EKS) · `stateful-replacement` / `stateful-deletion` (a plan that destroys or recreates a database, bucket, volume or table; reported for a human, never auto-fixed) · `unpriced-resource` (an instance size missing from the price table) · `iam-external-trust` (a role trusting another account with no ExternalId or org condition) · `iam-privilege-escalation` (`iam:PassRole`, `iam:CreateAccessKey`, `iam:AttachRolePolicy` and similar on every resource) · `broad-secrets-access` · `iam-broad-managed-policy` (`PowerUserAccess`, `IAMFullAccess`, any `*FullAccess`) · `unencrypted-ebs` · `unencrypted-data-service` (Redshift, ElastiCache, OpenSearch) · `public-redshift` · `oversized-fleet` (Auto Scaling groups) · `oversized-data-cluster` · `idle-provisioned-concurrency` (Lambda) · `oversized-fargate-service` · `api-gw-no-auth` · `lambda-public-permission` · `iam-static-access-key` · `public-snapshot` · `unexpanded-dynamic-block` (a `dynamic` block whose `for_each` cannot be resolved from raw `.tf`) · `cloudtrail-weak` (a trail that is off, single-region or without log validation) · `hardcoded-placeholder-secret` (a `changeme`-style default; medium, because it is not a real secret but still ships)
 
-Team policy rules, off until configured: `region-not-allowed` · `missing-required-tags` · `encryption-required`
+Team policy rules, off until configured: `region-not-allowed` · `missing-required-tags` · `encryption-required` · `flow-logs-required` · `audit-trail-required`
 
 ## Quick start
 
@@ -97,13 +100,13 @@ cd web && npm install && npm run dev                   # http://localhost:5173
 **Tests**
 
 ```bash
-python -m pytest -q                                    # 128 tests
+python -m pytest -q                                    # 136 tests
 cd web && npm run build
 ```
 
 ## Benchmark
 
-On the three demo plans Checkov raises 58 failed checks and tfsec 39, while Obex reports 15 findings, each tied to a path, a cost or a verified fix. Costs are within ±20% of Infracost (INR 3,096, 19,691 and 1,055 a month against 3,422, 16,784 and 1,312). On seven hardened configs Obex raises 0 findings. A deliberately evasive file with `locals`, Aurora, DynamoDB, `aws_vpc_security_group_ingress_rule` and a public IAM trust policy scores 98 and blocks. Details and the commands to reproduce are in [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
+On the three demo plans Checkov raises 58 failed checks and tfsec 39, while Obex reports 15 findings, each tied to a path, a cost or a verified fix. Costs are within ±20% of Infracost in the same region (INR 4,014, 21,700 and 1,836 a month against 4,091, 18,335 and 1,836). On seven hardened configs Obex raises 0 findings. A deliberately evasive file with `locals`, Aurora, DynamoDB, `aws_vpc_security_group_ingress_rule` and a public IAM trust policy scores 98 and blocks. Details and the commands to reproduce are in [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
 
 The three demos run offline: their Gemini output is cached in `engine/cache/`. Without a `GEMINI_API_KEY`, anything new falls back to deterministic explanations.
 
@@ -124,6 +127,8 @@ The same file carries your team's policy. Every key is optional, and nothing is 
 allowed_regions: [ap-south-1]        # blocks any other provider region or resource placement
 required_tags: [owner, env]          # one finding listing every taggable resource missing a tag
 require_encryption: true             # databases and EBS volumes must be encrypted at rest (high)
+require_flow_logs: true              # every VPC needs an aws_flow_log
+require_audit_trail: true            # the configuration must define an aws_cloudtrail
 ignore_rules: [gp2-instead-of-gp3]   # rule ids your team has decided to accept
 ```
 

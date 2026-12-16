@@ -6,9 +6,9 @@ in a separate virtualenv with `pip install checkov` (Checkov ships its own HCL p
 
 | Demo | Checkov failed checks | Obex findings | Obex verdict | Risk | Cost impact |
 |---|---:|---:|---|---:|---|
-| 1. Attack path | 29 | 4 | Block | 90/100 | INR 3,096 / month |
-| 2. Cost trap | 9 | 6 | Allow, flagged | 47/100 | INR 19,691 / month |
-| 3. AI-generated | 20 | 5 | Block | 93/100 | INR 1,055 / month |
+| 1. Attack path | 29 | 4 | Block | 90/100 | INR 4,014 / month |
+| 2. Cost trap | 9 | 6 | Allow, flagged | 47/100 | INR 21,700 / month |
+| 3. AI-generated | 20 | 5 | Block | 93/100 | INR 1,836 / month |
 
 ## What the numbers mean
 
@@ -63,22 +63,24 @@ Obex ran on the matching real plans. Reproduce with `python scripts/benchmark_tf
 
 ## Obex vs Infracost
 
-Infracost v0.10.54 (free API key) priced the demo `.tf` files; Obex priced the matching real plans. Both in INR per
-month at Obex's rate of 85 INR per USD. Reproduce with `python scripts/benchmark_infracost.py path/to/infracost`.
+Infracost v0.10.54 (free API key) priced the demo `.tf` files; Obex priced the matching real plans. Both are priced in
+`ap-south-1` (the region the Action plans in; the demos name none, so the script gives Infracost that region) and shown
+in INR per month at Obex's rate of 85 INR per USD. Obex's price table is read from Infracost's ap-south-1 price list.
+Reproduce with `python scripts/benchmark_infracost.py path/to/infracost`.
 
 | Demo | Infracost | Obex low | Obex expected | Obex high |
 |---|---:|---:|---:|---:|
-| 1. Attack path | 3,422 | 3,096 | 3,096 | 3,794 |
-| 2. Cost trap | 16,784 | 17,120 | 19,691 | 28,616 |
-| 3. AI-generated | 1,312 | 1,055 | 1,055 | 1,055 |
+| 1. Attack path | 4,091 | 4,014 | 4,014 | 4,755 |
+| 2. Cost trap | 18,335 | 18,708 | 21,700 | 32,027 |
+| 3. AI-generated | 1,836 | 1,836 | 1,836 | 1,836 |
 
-- **Same order of magnitude, Infracost is the price authority.** Obex's expected figure is 9% below Infracost on
-  demo 1, 17% above on demo 2 and 20% below on demo 3. On demo 3 Infracost's figure sits outside Obex's range:
-  Obex's static price table for the database is lower than Infracost's live price list. Prices in Obex are a
-  snapshot, not a live feed.
+- **Within 20% on all three, Infracost is the price authority.** Obex's expected figure is 2% below Infracost on
+  demo 1, 18% above on demo 2 (its low case is 2% above) and equal on demo 3. Prices in Obex are a snapshot of
+  Infracost's ap-south-1 list, not a live feed. An earlier version of this table compared Obex's ap-south-1 plans with
+  Infracost's us-east-1 default, which made the gap look different; both sides now use the same region.
 - **Demo 2 differs by design.** Infracost prices the NAT Gateway hours but leaves data processing at zero without a
   usage file, and shows the log group as unpriced. Obex adds a usage-based range for NAT traffic and log ingestion,
-  which is why its expected figure is higher and its high case reaches 28,616.
+  which is why its expected figure is higher and its high case reaches 32,027.
 - **Different jobs.** Infracost prices a change precisely. Obex uses cost as one input to the merge decision
   (budget, runway) and names the specific traps (NAT, oversized instance, gp2, idle Elastic IP, unbounded logs).
   Infracost reports no security findings and no verdict.

@@ -2,7 +2,7 @@
 
 Infracost is a separate binary and needs a (free) API key: run `infracost auth login` once.
 Run:  python scripts/benchmark_infracost.py path/to/infracost[.exe]
-Infracost reads the demo .tf files; Obex reads the matching real plans. Both are converted at Obex's USD->INR rate.
+Infracost reads the demo .tf files (priced in ap-south-1); Obex reads the matching real plans. Both are converted at Obex's USD->INR rate.
 """
 
 from __future__ import annotations
@@ -26,7 +26,9 @@ DEMOS = ["demo1_attack_path", "demo2_cost_trap", "demo3_ai_generated"]
 
 def infracost_usd(binary: str, tf_file: Path) -> float:
     with tempfile.TemporaryDirectory() as tmp:
-        shutil.copy(tf_file, Path(tmp) / "main.tf")
+        # The demos name no region; the Action plans in ap-south-1, so price them there (Infracost defaults to us-east-1).
+        provider = 'provider "aws" {\n  region = "ap-south-1"\n  access_key = "mock"\n  secret_key = "mock"\n  skip_credentials_validation = true\n  skip_requesting_account_id = true\n}\n'
+        (Path(tmp) / "main.tf").write_text(provider + tf_file.read_text(encoding="utf-8"), encoding="utf-8")
         env = {**os.environ, "INFRACOST_SKIP_UPDATE_CHECK": "true"}
         proc = subprocess.run([binary, "breakdown", "--path", tmp, "--format", "json", "--no-color"],
                               capture_output=True, text=True, check=False, env=env)

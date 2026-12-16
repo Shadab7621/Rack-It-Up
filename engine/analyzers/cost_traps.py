@@ -9,6 +9,7 @@ from engine.pricing import (
     EBS_GP3_PER_GB_USD,
     EC2_HOURLY_USD,
     EIP_IDLE_HOURLY_USD,
+    EKS_CLUSTER_HOURLY_USD,
     ELASTICACHE_HOURLY_USD,
     FARGATE_GB_HOURLY_USD,
     FARGATE_VCPU_HOURLY_USD,
@@ -25,6 +26,7 @@ from engine.pricing import (
     NAT_GATEWAY_PER_GB_USD,
     OPENSEARCH_HOURLY_USD,
     RDS_HOURLY_USD,
+    RDS_STORAGE_PER_GB_USD,
     REDSHIFT_HOURLY_USD,
     USD_TO_INR,
     usd_to_inr,
@@ -170,6 +172,13 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
                         why=f"EC2 instance {res.address} uses {itype} (~INR {usd_to_inr(monthly):.0f}/mo).",
                     )
                 )
+
+        elif res.type == "aws_eks_cluster":
+            monthly = EKS_CLUSTER_HOURLY_USD * HOURS_PER_MONTH
+            low_usd += monthly
+            exp_usd += monthly
+            high_usd += monthly
+            assumptions.append(f"EKS control plane ({res.address}): ${EKS_CLUSTER_HOURLY_USD}/hour")
 
         elif res.type == "aws_eks_node_group":
             types = attrs.get("instance_types") or ["t3.medium"]
@@ -366,6 +375,8 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
             if "instance_class" in attrs and iclass not in RDS_HOURLY_USD:
                 findings.append(_unpriced(res.address, iclass))
             monthly = hourly * HOURS_PER_MONTH * _count(attrs)
+            if res.type == "aws_db_instance":
+                monthly += _int(attrs.get("allocated_storage"), 20) * RDS_STORAGE_PER_GB_USD * _count(attrs)
             if attrs.get("multi_az"):
                 monthly *= 2
             low_usd += monthly

@@ -78,7 +78,7 @@ function Pips({ n }: { n: number }) {
 
 const DEMOS = [
   { n: 4, id: "demo1-attack-path", title: "Public ALB to admin role to database", stat: "Score 90, 4 findings to 0", note: "One admin policy turns a web server into a path to your data." },
-  { n: 6, id: "demo2-cost-trap", title: "NAT gateway and an oversized instance", stat: "INR 11,513 a month saved", note: "Runway shrinks before the first bill arrives. The fix keeps every resource." },
+  { n: 6, id: "demo2-cost-trap", title: "NAT gateway and an oversized instance", stat: "INR 12,356 a month saved", note: "Runway shrinks before the first bill arrives. The fix keeps every resource." },
   { n: 5, id: "demo3-ai-generated", title: "AI-written Terraform with a quiet mistake", stat: "Score 93, 5 findings to 0", note: "Reads fine in review: hard-coded password, open SSH, public bucket." },
 ] as const;
 
@@ -91,15 +91,15 @@ const ROWS: [string, string, string, string, string][] = [
 ];
 
 const BENCH: [string, string, string, string, string, string][] = [
-  ["Public ALB to admin role to database", "29", "14", "4", "3,422", "3,096"],
-  ["NAT gateway and an oversized instance", "9", "5", "6", "16,784", "19,691"],
-  ["AI-written Terraform", "20", "20", "5", "1,312", "1,055"],
+  ["Public ALB to admin role to database", "29", "14", "4", "4,091", "4,014"],
+  ["NAT gateway and an oversized instance", "9", "5", "6", "18,335", "21,700"],
+  ["AI-written Terraform", "20", "20", "5", "1,836", "1,836"],
 ];
 
 const FEATURES = [
   ["Modules and for_each", "Obex reads the terraform plan JSON, so module.network.aws_lb.web and for_each instances are traced like any other resource. Tested on a real three-module plan."],
   ["Team policy", "preflight.yml sets allowed regions, required tags, mandatory encryption and rules to ignore. Edit it live on the Try page."],
-  ["45 built-in rules", "Attack paths, open ports, public buckets, IAM and role trust, privilege escalation, Aurora, DynamoDB, Redshift and fleets, cost traps, open resource policies, Lambda URLs without auth, public EKS, KMS hygiene, and plans that destroy or replace a database or bucket."],
+  ["47 built-in rules", "Attack paths, open ports, public buckets, IAM and role trust, privilege escalation, Aurora, DynamoDB, Redshift and fleets, cost traps, open resource policies, Lambda URLs without auth, public EKS, KMS hygiene, and plans that destroy or replace a database or bucket."],
   ["Commit-by-commit timeline", "Every push to a pull request is a run. The run page lines them up so you can watch the risk fall."],
 ] as const;
 

@@ -255,3 +255,48 @@ resource "aws_ecs_service" "s" {
     r = analyze_hcl(tf)
     assert "oversized-fargate-service" in {f.rule for f in r.findings}
     assert r.cost.monthly_expected > 100_000
+
+
+def test_placeholder_secret_is_medium_not_high():
+    tf = '''
+resource "aws_db_instance" "d" {
+  identifier = "d"
+  engine = "postgres"
+  instance_class = "db.t3.micro"
+  storage_encrypted = true
+  backup_retention_period = 7
+  password = "changeme"
+}
+'''
+    rules = {(f.rule, f.severity) for f in analyze_hcl(tf).findings}
+    assert ("hardcoded-placeholder-secret", "medium") in rules
+    assert not any(r == "hardcoded-secret-attr" for r, _ in rules)
+
+
+def test_audit_logging_policy_and_weak_cloudtrail():
+    vpc = '''
+resource "aws_vpc" "v" {
+  cidr_block = "10.0.0.0/16"
+}
+'''
+    assert "flow-logs-required" not in {f.rule for f in analyze_hcl(vpc).findings}
+    cfg = "require_flow_logs: true\nrequire_audit_trail: true\n"
+    rules = {f.rule for f in analyze_hcl(vpc, config_yaml=cfg).findings}
+    assert {"flow-logs-required", "audit-trail-required"} <= rules
+    logged = vpc + '''
+resource "aws_flow_log" "f" {
+  vpc_id = aws_vpc.v.id
+  traffic_type = "ALL"
+  log_destination = "arn:aws:s3:::logs"
+  log_destination_type = "s3"
+}
+resource "aws_cloudtrail" "t" {
+  name = "t"
+  s3_bucket_name = "logs"
+  is_multi_region_trail = true
+  enable_log_file_validation = true
+}
+'''
+    assert not {f.rule for f in analyze_hcl(logged, config_yaml=cfg).findings} & {"flow-logs-required", "audit-trail-required", "cloudtrail-weak"}
+    weak = logged.replace("is_multi_region_trail = true", "enable_logging = false")
+    assert "cloudtrail-weak" in {f.rule for f in analyze_hcl(weak).findings}
