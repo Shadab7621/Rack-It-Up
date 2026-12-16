@@ -105,3 +105,4 @@
 - `16 Dec 2026`: tfsec benchmark (`scripts/benchmark_tfsec.py`, `docs/BENCHMARK.md`): tfsec 14/5/20 findings vs Obex 4/6/5; tfsec has no attack path, cost view, verdict or verified fix.
 - `16 Dec 2026`: PR timeline shows one entry per commit sha (Try-page reruns no longer pile up) and scrolls sideways when long.
 - `16 Dec 2026`: Infracost benchmark (`scripts/benchmark_infracost.py`): Obex expected cost is within -9% / +17% / -20% of Infracost on the three demos; Infracost has no security findings or verdict.
+- `16 Dec 2026`: UI pass: page transition no longer flashes old/new content (enter-only), reduced-motion honoured app-wide, Run page ignores stale responses, 'team policy' chip on policy findings, landing gains a measured benchmark table and a 'built for real repositories' list (modules, policy, 22 rules, timeline).

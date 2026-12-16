@@ -90,6 +90,19 @@ const ROWS: [string, string, string, string, string][] = [
   ["Fix that re-checks itself", "No", "No", "No", "Yes"],
 ];
 
+const BENCH: [string, string, string, string, string, string][] = [
+  ["Public ALB to admin role to database", "29", "14", "4", "3,422", "3,096"],
+  ["NAT gateway and an oversized instance", "9", "5", "6", "16,784", "19,691"],
+  ["AI-written Terraform", "20", "20", "5", "1,312", "1,055"],
+];
+
+const FEATURES = [
+  ["Modules and for_each", "Obex reads the terraform plan JSON, so module.network.aws_lb.web and for_each instances are traced like any other resource. Tested on a real three-module plan."],
+  ["Team policy", "preflight.yml sets allowed regions, required tags, mandatory encryption and rules to ignore. Edit it live on the Try page."],
+  ["22 built-in rules", "Attack paths, open ports, public buckets, IAM, cost traps, plus open resource policies, Lambda URLs without auth, public EKS and KMS hygiene."],
+  ["Commit-by-commit timeline", "Every push to a pull request is a run. The run page lines them up so you can watch the risk fall."],
+] as const;
+
 function Stage({ i, on }: { i: number; on: boolean }) {
   const ease = [0.2, 0, 0, 1] as const;
   if (i === 0)
@@ -276,6 +289,47 @@ export function Landing() {
               </Reveal>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section id="measured" className="mx-auto max-w-6xl px-5 py-24">
+        <Reveal><h2 className="max-w-xl text-[36px] font-semibold leading-tight tracking-tight">Measured on the same three pull requests.</h2></Reveal>
+        <Reveal className="mt-10"><div className="overflow-x-auto rounded-card border border-line bg-surface">
+          <table className="w-full min-w-[720px] text-left text-[14.5px]">
+            <thead>
+              <tr className="border-b border-line text-t3">
+                <th className="px-4 py-3 font-normal">Pull request</th>
+                <th className="px-4 py-3 text-right font-normal">Checkov checks failed</th>
+                <th className="px-4 py-3 text-right font-normal">tfsec findings</th>
+                <th className="px-4 py-3 text-right font-medium text-ink">Obex findings</th>
+                <th className="px-4 py-3 text-right font-normal">Infracost INR/mo</th>
+                <th className="px-4 py-3 text-right font-medium text-ink">Obex INR/mo</th>
+              </tr>
+            </thead>
+            <tbody>
+              {BENCH.map((r) => (
+                <tr key={r[0]} className="border-b border-line transition-colors duration-150 last:border-0 hover:bg-sunk">
+                  <td className="px-4 py-3 text-t2">{r[0]}</td>
+                  {r.slice(1).map((c, i) => <td key={i} className={`tnum mono px-4 py-3 text-right ${i === 2 || i === 4 ? "font-medium text-ink" : "text-t2"}`}>{c}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div></Reveal>
+        <p className="mt-3 max-w-2xl text-[13px] leading-relaxed text-t3">Checkov and tfsec list more individual checks and cover far more resource types. Obex returns the one chain that matters, a verdict and a re-checked fix, and its prices come from a static table, so Infracost stays the price authority. <a className="underline underline-offset-2 hover:text-ink" href="https://github.com/Shadab7621/Rack-It-Up/blob/main/docs/BENCHMARK.md" target="_blank" rel="noreferrer">Method and gaps</a>.</p>
+      </section>
+
+      <section className="border-y border-line bg-surface">
+        <div className="mx-auto max-w-6xl px-5 py-24">
+          <Reveal><h2 className="max-w-xl text-[36px] font-semibold leading-tight tracking-tight">Built for real repositories.</h2></Reveal>
+          <dl className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
+            {FEATURES.map(([t, d], i) => (
+              <Reveal key={t} i={i}>
+                <dt className="text-[15px] font-medium">{t}</dt>
+                <dd className="mt-1.5 text-[14.5px] leading-relaxed text-t2">{d}</dd>
+              </Reveal>
+            ))}
+          </dl>
         </div>
       </section>
 

@@ -81,7 +81,7 @@ export function TryPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-3">
                 <div>
                   <h2 className="text-[14px] font-medium">preflight.yml</h2>
-                  <p className="text-[13px] text-t3">Team policy and budget. Edit it and run again.</p>
+                  <p className="text-[13px] text-t3">Team policy and budget. Keys: allowed_regions, required_tags, require_encryption, ignore_rules, monthly_budget, block_on.</p>
                 </div>
                 <div className="flex gap-2">
                   <Button variant="secondary" onClick={() => setCfg((c) => withPolicy(c))} disabled={busy}>Add example policy</Button>

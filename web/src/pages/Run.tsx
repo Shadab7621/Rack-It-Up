@@ -73,6 +73,9 @@ function Trace({ run }: { run: PreflightResult }) {
   );
 }
 
+// Rules that come from the team policy in preflight.yml, not from the built-in analyzers.
+const POLICY_RULES = new Set(["region-not-allowed", "missing-required-tags", "encryption-required"]);
+
 export function RunPage() {
   const { runId = "" } = useParams();
   const [theme] = useTheme();
@@ -84,10 +87,13 @@ export function RunPage() {
   const [selected, setSelected] = useState<string | null>(null);
 
   useEffect(() => {
-    setRun(null); setVerified(null); setError(null); setShowFix(false); setSelected(null);
-    fetchRun(runId).then(setRun).catch((e: Error) => setError(e.message));
-    fetchVerifiedRun(runId).then(setVerified);
-    fetchRunReport(runId).then(setReport).catch(() => setReport(null));
+    // `live` drops responses that arrive after the user has already moved to another run.
+    let live = true;
+    setRun(null); setVerified(null); setReport(null); setError(null); setShowFix(false); setSelected(null);
+    fetchRun(runId).then((r) => live && setRun(r)).catch((e: Error) => live && setError(e.message));
+    fetchVerifiedRun(runId).then((r) => live && setVerified(r));
+    fetchRunReport(runId).then((r) => live && setReport(r)).catch(() => live && setReport(null));
+    return () => { live = false; };
   }, [runId]);
 
   if (error) return <State kind="error">{error}</State>;
@@ -157,6 +163,7 @@ export function RunPage() {
                   <div className="flex items-center gap-2">
                     <Badge tone={SEV[f.severity]}>{f.severity}</Badge>
                     <span className="mono text-[13px] text-t2">{f.rule}</span>
+                    {POLICY_RULES.has(f.rule) && <span className="rounded-control border border-line px-1.5 py-px text-[12px] text-t3" title="Set by the team policy in preflight.yml">team policy</span>}
                     <span className="mono ml-auto text-[12px] text-t3">{f.id}</span>
                   </div>
                   <p className="mt-2 text-[15px] leading-relaxed">{f.why}</p>
