@@ -104,7 +104,9 @@ html.theming, html.theming *, html.theming *::before, html.theming *::after {
 .react-flow__edge-textbg { fill: var(--surface); }
 .react-flow__edge-text { fill: var(--t3); }
 .react-flow__edge-path { transition: stroke 300ms var(--ease), stroke-width 300ms var(--ease); }
-.react-flow__node { transition: opacity 200ms var(--ease); }
+.react-flow__node { transition: opacity 200ms var(--ease), transform 450ms var(--ease); }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.react-flow__edge { animation: fade-in 350ms var(--ease) both; }
 @keyframes spin-in { from { opacity: 0; transform: rotate(-70deg) scale(0.6); } to { opacity: 1; transform: none; } }
 
 html.lenis, html.lenis body { scroll-behavior: auto; height: auto; }
