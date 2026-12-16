@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import json
 import os
 from pathlib import Path
@@ -89,20 +90,27 @@ def explain_findings(
     try:
         from google import genai
 
-        client = genai.Client(api_key=api_key, http_options={"timeout": 20000})
-        response = client.models.generate_content(
-            model=model,
-            contents=prompt,
-            config={
-                "response_mime_type": "application/json",
-                "response_schema": AIExplanation,
-            },
-        )
-        result = AIExplanation.model_validate_json(response.text)
-        result = result.model_copy(update={"patch_tf": normalize_patch(result.patch_tf)})
-        _CACHE[key] = result
-        CACHE_DIR.mkdir(parents=True, exist_ok=True)
-        cache_file.write_text(result.model_dump_json(indent=2), encoding="utf-8")
-        return result
+        client = genai.Client(api_key=api_key, http_options={"timeout": 30000})
     except Exception:
         return _fallback_explanation(findings)
+
+    # One retry: a slow or briefly overloaded Gemini call should not cost the PR its fix.
+    for attempt in range(2):
+        try:
+            response = client.models.generate_content(
+                model=model,
+                contents=prompt,
+                config={
+                    "response_mime_type": "application/json",
+                    "response_schema": AIExplanation,
+                },
+            )
+            result = AIExplanation.model_validate_json(response.text)
+            result = result.model_copy(update={"patch_tf": normalize_patch(result.patch_tf)})
+            _CACHE[key] = result
+            CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            cache_file.write_text(result.model_dump_json(indent=2), encoding="utf-8")
+            return result
+        except Exception as exc:
+            logging.getLogger("obex.explain").warning("Gemini attempt %d failed: %s", attempt + 1, type(exc).__name__)
+    return _fallback_explanation(findings)
