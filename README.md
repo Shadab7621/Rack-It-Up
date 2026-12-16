@@ -143,7 +143,7 @@ Terraform on AWS only, about twenty resource types. IAM is modelled with wildcar
 
 ## Roadmap
 
-More analyzers and resource types, predicted-versus-actual cost tracking, a commit-to-alert timeline, and a wider benchmark (tfsec, Infracost).
+More analyzers and resource types, predicted-versus-actual cost tracking, a commit-to-alert timeline, and a wider benchmark (Infracost, Trivy).
 
 ## More
 

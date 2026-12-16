@@ -39,7 +39,29 @@ resource types. Checkov's hygiene checks (logging, Multi-AZ, KMS, deletion prote
 not run. Use both: Checkov for breadth, Obex as the merge gate that explains the one chain that matters and
 proves the fix.
 
+## Obex vs tfsec
+
+tfsec v1.28.14 reads Terraform source, so it scanned `tests/fixtures/demos/*.tf` (default checks, soft-fail).
+Obex ran on the matching real plans. Reproduce with `python scripts/benchmark_tfsec.py path/to/tfsec`.
+
+| Demo | tfsec findings | tfsec severities | Obex findings | Obex verdict |
+|---|---:|---|---:|---|
+| 1. Attack path | 14 | 1 critical, 7 high, 3 medium, 3 low | 4 | Block 90/100 |
+| 2. Cost trap | 5 | 3 high, 2 low | 6 | Allow, flagged 47/100 |
+| 3. AI-generated | 20 | 2 critical, 9 high, 5 medium, 4 low | 5 | Block 93/100 |
+
+- **Same pattern as Checkov.** On demo 1 tfsec finds the open security group, the public load balancer, the
+  wildcard IAM policy, IMDSv1 and the unencrypted database, as separate findings. It does not connect them into
+  the path from the internet to the database or say which single edge to cut.
+- **No cost view.** On demo 2 all five tfsec findings are encryption and IMDS items. It reports nothing about the
+  NAT Gateway, the oversized instance, the gp2 volume, the unattached Elastic IP or log retention.
+- **No verdict or verified fix.** tfsec lists findings; it does not decide block or allow, and it does not
+  propose or re-check a patch.
+- **tfsec is broader on hygiene.** It flags missing Multi-AZ-style and logging items (deletion protection, IAM
+  authentication, performance insights, invalid-header dropping) that Obex does not run.
+- tfsec is in maintenance mode and its team is moving to Trivy.
+
 ## Not benchmarked
 
 Infracost needs an API key and was not run. It prices a change but does not model attack paths or verify
-fixes. tfsec was not run.
+fixes. Trivy was not run.

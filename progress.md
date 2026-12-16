@@ -102,3 +102,4 @@
 - `16 Dec 2026`: exposure rules (`engine/analyzers/exposure.py`, `tests/test_exposure.py`): open S3/SQS/SNS/KMS policies, Lambda URL without auth, EKS public endpoint, RDS no backups, KMS rotation off.
 - `16 Dec 2026`: real modular plan fixture (3 modules, for_each, cross-module wiring), `tests/test_modular_real_plan.py`; a specific instance reference no longer widens to every for_each instance. The pre-fix parser found no attack path on this plan.
 - `16 Dec 2026`: Try page has an editable preflight.yml panel (policy, budget) with 'Add example policy' and Reset; the edited config is sent with the run.
+- `16 Dec 2026`: tfsec benchmark (`scripts/benchmark_tfsec.py`, `docs/BENCHMARK.md`): tfsec 14/5/20 findings vs Obex 4/6/5; tfsec has no attack path, cost view, verdict or verified fix.
