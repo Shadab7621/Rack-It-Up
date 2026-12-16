@@ -67,6 +67,21 @@ def analyze_exposure(resources: list[ParsedResource]) -> list[Finding]:
                     "so anyone on the internet can use it. Name the principals or add a Condition.",
                 )
             )
+        elif res.type == "aws_iam_role" and any(
+            s.get("Effect", "Allow") == "Allow"
+            and _principal_is_everyone(s.get("Principal"))
+            and not s.get("Condition")
+            for s in _parse_policy_doc(attrs.get("assume_role_policy"))
+        ):
+            findings.append(
+                _finding(
+                    "iam-public-trust",
+                    "high",
+                    res,
+                    f"IAM role {res.address} can be assumed by any AWS account (Principal \"*\" with no Condition). "
+                    "Name the trusted account or add an sts:ExternalId or aws:PrincipalOrgID condition.",
+                )
+            )
         elif res.type == "aws_lambda_function_url" and attrs.get("authorization_type") == "NONE":
             findings.append(
                 _finding(

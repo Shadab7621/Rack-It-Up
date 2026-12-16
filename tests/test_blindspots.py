@@ -57,3 +57,30 @@ resource "aws_vpc_security_group_ingress_rule" "https" {
 }
 '''
     assert _rules(tf) == []
+
+
+def test_public_trust_and_service_wildcards():
+    r = _rules(FIX.read_text())
+    assert ("iam-public-trust", ("aws_iam_role.cross_account_admin",)) in r
+    assert ("iam-service-wildcard", ("aws_iam_role_policy.service_wildcards",)) in r
+
+
+def test_scoped_trust_and_policy_not_flagged():
+    tf = '''
+resource "aws_iam_role" "r" {
+  name = "r"
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{ Effect = "Allow", Principal = { AWS = "arn:aws:iam::123456789012:root" }, Action = "sts:AssumeRole" }]
+  })
+}
+resource "aws_iam_role_policy" "p" {
+  name = "p"
+  role = aws_iam_role.r.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{ Effect = "Allow", Action = ["s3:*"], Resource = "arn:aws:s3:::my-bucket/*" }]
+  })
+}
+'''
+    assert _rules(tf) == []
