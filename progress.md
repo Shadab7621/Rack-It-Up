@@ -114,3 +114,5 @@
 - 16 Dec 2026, branch feat/blindspots: closed 6 evasion gaps from an external review (tests/fixtures/evasive): v5/legacy SG rules, public role trust + `svc:*` wildcards, Aurora cluster/instance, `locals` secrets + credential URLs, DynamoDB PITR, EKS node group + Aurora cost. 29 rules, 104 tests. DynamoDB is always encrypted at rest, so it is checked for PITR, not encryption.
 
 - README refreshed: 104 tests, benchmark section (Checkov, tfsec, Infracost, hardened set), updated limits, analyzers and roadmap.
+
+- Silent-drain wave (branch feat/silent-drain): 11 new rules (40 total), 116 tests. Closed the 11 open gaps in BLINDSPOT_GAPS_README: external/wildcard account trust, explicit IAM privesc, broad managed policies, launch templates + ASG, EKS small-desired loophole and .metal pricing, Redshift, ElastiCache, OpenSearch, Lambda provisioned concurrency and Fargate pricing, secrets beside `${}`/PATs, NAT silenced only by gateway endpoints. Fixture: tests/fixtures/evasive/silent_drain_blindspots.tf (block 95).

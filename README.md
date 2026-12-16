@@ -37,7 +37,8 @@ v2 is everything added after the first submission, driven by benchmarking Obex a
 - **Spend guard.** Paid-AI endpoints with no cache or rate limit (`unthrottled-ai-endpoint`) are found in the Python files the Action sends.
 - **Modules and policy.** The Action reads child modules, and team policy (allowed regions, required tags, encryption) goes through the same verdict and verifier.
 - **Benchmarks.** Checkov raises 58 findings and tfsec 39 on the three demos, Obex 15. Costs are within ±20% of Infracost. Obex raises 0 findings on 7 hardened configs. See [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
-- **v2 totals: 29 built-in rules and 104 tests.**
+- **Silent-drain wave.** Auto Scaling groups built from launch templates (priced, with IMDSv1 and unencrypted EBS flagged), Redshift, ElastiCache and OpenSearch (priced and checked for exposure and encryption), idle Lambda provisioned concurrency, Fargate services, roles that trust another account with no condition, `iam:PassRole` and other privilege-escalation actions on every resource, broad managed policies such as `PowerUserAccess`, credentials hidden next to a `${...}` interpolation, GitHub and Google tokens, EKS node groups with a small desired size but a huge max, `.metal` instances, and a NAT gateway no longer treated as cheap because of an Interface endpoint.
+- **v2 totals: 40 built-in rules and 116 tests.**
 
 ## How it works
 
@@ -64,7 +65,7 @@ Run them from the **Try it** page, or in the [demo repo](https://github.com/Shad
 
 ## Rules it checks
 
-`attack-path` · `public-db` · `open-all-ports` · `open-sensitive-port` (SSH, RDP, databases) · `public-s3-bucket` · `s3-no-public-access-block` · `iam-admin-policy` · `unencrypted-rds` · `imdsv1-enabled` · `hardcoded-secret-attr` · `nat-gateway-cost-trap` · `gp2-instead-of-gp3` · `unattached-eip` · `oversized-instance` · `oversized-rds` · `unbounded-log-retention` · `unthrottled-ai-endpoint` (paid-AI endpoints with no cache or rate limit, found with Python `ast`; runs on the `.py` files the Action sends, reported but never auto-fixed) · `public-resource-policy` (S3, SQS, SNS, KMS policy open to `*` with no condition) · `lambda-url-no-auth` · `eks-public-endpoint` · `rds-no-backups` · `kms-rotation-disabled` · `iam-public-trust` (a role any AWS account can assume) · `iam-service-wildcard` (`iam:*`, `rds:*` and similar on every resource) · `dynamodb-no-pitr` · `oversized-node-group` (EKS) · `stateful-replacement` / `stateful-deletion` (a plan that destroys or recreates a database, bucket, volume or table; reported for a human, never auto-fixed) · `unpriced-resource` (an instance size missing from the price table)
+`attack-path` · `public-db` · `open-all-ports` · `open-sensitive-port` (SSH, RDP, databases) · `public-s3-bucket` · `s3-no-public-access-block` · `iam-admin-policy` · `unencrypted-rds` · `imdsv1-enabled` · `hardcoded-secret-attr` · `nat-gateway-cost-trap` · `gp2-instead-of-gp3` · `unattached-eip` · `oversized-instance` · `oversized-rds` · `unbounded-log-retention` · `unthrottled-ai-endpoint` (paid-AI endpoints with no cache or rate limit, found with Python `ast`; runs on the `.py` files the Action sends, reported but never auto-fixed) · `public-resource-policy` (S3, SQS, SNS, KMS policy open to `*` with no condition) · `lambda-url-no-auth` · `eks-public-endpoint` · `rds-no-backups` · `kms-rotation-disabled` · `iam-public-trust` (a role any AWS account can assume) · `iam-service-wildcard` (`iam:*`, `rds:*` and similar on every resource) · `dynamodb-no-pitr` · `oversized-node-group` (EKS) · `stateful-replacement` / `stateful-deletion` (a plan that destroys or recreates a database, bucket, volume or table; reported for a human, never auto-fixed) · `unpriced-resource` (an instance size missing from the price table) · `iam-external-trust` (a role trusting another account with no ExternalId or org condition) · `iam-privilege-escalation` (`iam:PassRole`, `iam:CreateAccessKey`, `iam:AttachRolePolicy` and similar on every resource) · `broad-secrets-access` · `iam-broad-managed-policy` (`PowerUserAccess`, `IAMFullAccess`, any `*FullAccess`) · `unencrypted-ebs` · `unencrypted-data-service` (Redshift, ElastiCache, OpenSearch) · `public-redshift` · `oversized-fleet` (Auto Scaling groups) · `oversized-data-cluster` · `idle-provisioned-concurrency` (Lambda) · `oversized-fargate-service`
 
 Team policy rules, off until configured: `region-not-allowed` · `missing-required-tags` · `encryption-required`
 
@@ -95,7 +96,7 @@ cd web && npm install && npm run dev                   # http://localhost:5173
 **Tests**
 
 ```bash
-python -m pytest -q                                    # 104 tests
+python -m pytest -q                                    # 116 tests
 cd web && npm run build
 ```
 
@@ -156,7 +157,7 @@ Python 3.12, `networkx` (graph and minimum edge cut), `pydantic` (the JSON contr
 
 ## Limits
 
-Terraform on AWS only. It covers EC2, ALB, RDS (instances and Aurora clusters), S3, IAM, EKS, DynamoDB, Lambda, SQS, SNS, KMS and the common network and logging resources, and flags a resource type it cannot price as `unpriced-resource`. IAM is modelled with wildcard and service-level matching, not full policy evaluation. Prices are a snapshot, not a live feed. Modules, `count` and `for_each` are read from `terraform plan` JSON, which is what the Action uses; pasting raw `.tf` (Try page, CLI) reads one flat file and does not expand modules.
+Terraform on AWS only. It covers EC2 and Auto Scaling, ALB, RDS (instances and Aurora clusters), Redshift, ElastiCache, OpenSearch, S3, IAM, EKS, ECS Fargate, DynamoDB, Lambda, SQS, SNS, KMS and the common network and logging resources, and flags a resource type it cannot price as `unpriced-resource`. IAM is modelled with wildcard and service-level matching, not full policy evaluation. Prices are a snapshot, not a live feed. Modules, `count` and `for_each` are read from `terraform plan` JSON, which is what the Action uses; pasting raw `.tf` (Try page, CLI) reads one flat file and does not expand modules.
 
 ## Roadmap
 
