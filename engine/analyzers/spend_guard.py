@@ -42,6 +42,17 @@ def _find_ai_calls(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> list[str]:
     return hits
 
 
+def analyze_python_sources(files: dict[str, str] | None) -> list[Finding]:
+    """Run the spend check over {path: source}; a file that does not parse is skipped, never fatal."""
+    out: list[Finding] = []
+    for name, source in sorted((files or {}).items()):
+        try:
+            out.extend(analyze_python_spend(source, filename=name))
+        except SyntaxError:
+            continue
+    return out
+
+
 def analyze_python_spend(source: str, filename: str = "app.py") -> list[Finding]:
     """Detect unthrottled/uncached paid-AI calls inside web request handlers."""
     tree = ast.parse(source, filename=filename)

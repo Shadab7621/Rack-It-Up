@@ -83,6 +83,23 @@ month at Obex's rate of 85 INR per USD. Reproduce with `python scripts/benchmark
   (budget, runway) and names the specific traps (NAT, oversized instance, gp2, idle Elastic IP, unbounded logs).
   Infracost reports no security findings and no verdict.
 
+## False positives on hardened configs
+
+Seven small Terraform files that are configured correctly (private encrypted RDS with backups, private S3 with a
+public access block, least-privilege IAM, IMDSv2 EC2 with gp3 encrypted volumes, a Lambda URL with `AWS_IAM`,
+a rotated KMS key, a private EKS endpoint) live in `tests/fixtures/hardened/`. A test fails if Obex reports anything on them.
+
+| Tool | Findings on the hardened set |
+|---|---|
+| Obex | 0 (allow, risk 0) |
+| tfsec 1.28.14 | 20 |
+
+All 20 tfsec results are best-practice hygiene checks, not exposures: customer-managed keys instead of AWS-managed keys,
+bucket logging and versioning, VPC flow logs, security-group descriptions, Lambda tracing, EKS control-plane logging,
+RDS performance insights. Obex does not report these on purpose, since it only blocks what is reachable, exposed or
+costs money. The cost of that choice is that Obex will not tell you to turn those features on.
+Checkov was not run on this set. The set is small (7 files), so read it as a regression guard, not a precision figure.
+
 ## Not benchmarked
 
 Trivy was not run.

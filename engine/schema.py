@@ -21,6 +21,11 @@ class ParsedResource(BaseModel):
     references: dict[str, list[str]] = Field(default_factory=dict)
 
 
+# Findings a Terraform patch cannot fix (application code, or a plan action that needs a human decision).
+# They are reported and can block, but they are not sent to the AI and do not count toward patch verification.
+ADVISORY_RULES = frozenset({"unthrottled-ai-endpoint", "stateful-replacement", "stateful-deletion", "unpriced-resource"})
+
+
 class PRMetadata(BaseModel):
     """Pull request metadata for the analyzed change."""
 

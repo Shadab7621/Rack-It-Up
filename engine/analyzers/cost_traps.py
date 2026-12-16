@@ -22,6 +22,17 @@ from engine.schema import CostEstimate, Finding, ParsedResource
 OVERSIZED_PREFIXES = ("xlarge", "2xlarge", "4xlarge", "8xlarge")
 
 
+def _unpriced(address: str, size: str) -> Finding:
+    return Finding(
+        id="",
+        rule="unpriced-resource",
+        severity="low",
+        resources=[address],
+        path=[address],
+        why=f"{address} uses {size}, which is not in the price table; its cost is estimated at the t3.micro-tier rate and is probably too low.",
+    )
+
+
 def _is_oversized(instance_type: str) -> bool:
     return any(suffix in instance_type for suffix in OVERSIZED_PREFIXES)
 
@@ -77,6 +88,8 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
         elif res.type == "aws_instance":
             itype = str(attrs.get("instance_type", "t3.micro"))
             hourly = EC2_HOURLY_USD.get(itype, 0.0416)
+            if "instance_type" in attrs and itype not in EC2_HOURLY_USD:
+                findings.append(_unpriced(res.address, itype))
             monthly = hourly * HOURS_PER_MONTH
             low_usd += monthly
             exp_usd += monthly
@@ -96,6 +109,8 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
         elif res.type == "aws_db_instance":
             iclass = str(attrs.get("instance_class", "db.t3.micro"))
             hourly = RDS_HOURLY_USD.get(iclass, 0.034)
+            if "instance_class" in attrs and iclass not in RDS_HOURLY_USD:
+                findings.append(_unpriced(res.address, iclass))
             monthly = hourly * HOURS_PER_MONTH
             if attrs.get("multi_az"):
                 monthly *= 2

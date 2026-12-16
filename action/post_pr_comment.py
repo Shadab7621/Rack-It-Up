@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -37,14 +38,58 @@ def _github_request(
         return json.loads(raw) if raw else None
 
 
+_DECL = re.compile(r'^\s*resource\s+"([^"]+)"\s+"([^"]+)"', re.M)
+
+
 def collect_tf_text(root: Path) -> str:
-    """Concatenate the root module's .tf files (provider config excluded) so the API can verify a fix."""
-    parts = []
-    for path in sorted(root.glob("*.tf")):
+    """Concatenate .tf sources (root first, then nested dirs) so the API can verify a fix.
+
+    Provider files and .terraform are skipped. A nested file that declares a resource
+    already declared by an earlier file is skipped (the root module wins), so a module
+    copy never double-counts a resource.
+    """
+    files = sorted(
+        (p for p in root.rglob("*.tf") if not any(part in _SKIP_DIRS for part in p.relative_to(root).parts[:-1])),
+        key=lambda p: (len(p.relative_to(root).parts), p.as_posix()),
+    )
+    parts: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for path in files:
         if path.name.startswith("provider"):
             continue
-        parts.append(path.read_text(encoding="utf-8"))
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        decls = set(_DECL.findall(text))
+        if decls & seen:
+            continue
+        seen |= decls
+        parts.append(text)
     return "\n".join(parts)
+
+
+_SKIP_DIRS = {".git", ".venv", "venv", "env", "node_modules", "__pycache__", "tests", "test", ".terraform", "site-packages"}
+MAX_PY_FILES = 40
+MAX_PY_BYTES = 200_000
+
+
+def collect_py_files(root: Path) -> dict[str, str]:
+    """Python sources under root for the AI-spend check (skips vendored dirs, tests, huge files)."""
+    out: dict[str, str] = {}
+    for path in sorted(root.rglob("*.py")):
+        rel = path.relative_to(root)
+        if any(part in _SKIP_DIRS for part in rel.parts[:-1]):
+            continue
+        try:
+            if path.stat().st_size > MAX_PY_BYTES:
+                continue
+            out[rel.as_posix()] = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        if len(out) >= MAX_PY_FILES:
+            break
+    return out
 
 
 def _call_preflight_api(
@@ -53,6 +98,7 @@ def _call_preflight_api(
     pr_meta: dict[str, Any],
     config_yaml: str | None,
     tf_text: str = "",
+    py_files: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     endpoint = f"{api_url.rstrip('/')}/analyze"
     body = json.dumps(
@@ -61,6 +107,7 @@ def _call_preflight_api(
             "tf_text": tf_text,
             "pr": pr_meta,
             "config_yaml": config_yaml,
+            "py_files": py_files or {},
         }
     ).encode("utf-8")
     req = urllib.request.Request(
@@ -107,7 +154,8 @@ def run_action(
 
     if api_url:
         tf_text = collect_tf_text(tf_root) if tf_root else ""
-        result_dict = _call_preflight_api(api_url, plan_data, pr_meta, config_yaml, tf_text)
+        py_files = collect_py_files(tf_root) if tf_root else {}
+        result_dict = _call_preflight_api(api_url, plan_data, pr_meta, config_yaml, tf_text, py_files)
         from engine.report import render_pr_comment
         from engine.schema import PreflightResult
 
@@ -126,6 +174,7 @@ def run_action(
             pr=PRMetadata(**pr_meta),
             config_yaml=config_yaml,
             with_ai=True,
+            py_sources=collect_py_files(tf_root) if tf_root else None,
         )
         dash = f"{dashboard_url.rstrip('/')}/runs/{result.run_id}" if dashboard_url else ""
         markdown = render_pr_comment(result, dashboard_url=dash)
