@@ -99,3 +99,4 @@
 - `16 Dec 2026`: Checkov benchmark (`docs/BENCHMARK.md`, `scripts/benchmark_checkov.py`).
 - `16 Dec 2026`: PR timeline on the run page (all commits of one pull request, oldest first). Demo PR obex-demo#4 has a blocked commit then the verified fix.
 - `16 Dec 2026`: team policy in preflight.yml (allowed_regions, required_tags, require_encryption, ignore_rules), `engine/analyzers/policy.py`, `tests/test_policy.py`.
+- `16 Dec 2026`: Try page has an editable preflight.yml panel (policy, budget) with 'Add example policy' and Reset; the edited config is sent with the run.
