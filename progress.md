@@ -99,3 +99,4 @@
 - `16 Dec 2026`: Checkov benchmark (`docs/BENCHMARK.md`, `scripts/benchmark_checkov.py`).
 - `16 Dec 2026`: PR timeline on the run page (all commits of one pull request, oldest first). Demo PR obex-demo#4 has a blocked commit then the verified fix.
 - `16 Dec 2026`: team policy in preflight.yml (allowed_regions, required_tags, require_encryption, ignore_rules), `engine/analyzers/policy.py`, `tests/test_policy.py`.
+- `16 Dec 2026`: real modular plan fixture (3 modules, for_each, cross-module wiring), `tests/test_modular_real_plan.py`; a specific instance reference no longer widens to every for_each instance. The pre-fix parser found no attack path on this plan.
