@@ -19,7 +19,9 @@ function Icon({ type, safe }: { type: string; safe: boolean }) {
 
 function ObexNode({ data }: NodeProps) {
   const d = data as InfraNodeData;
-  const tone = d.verifiedSafe
+  const tone = d.removed
+    ? "border-dashed border-t3 opacity-70"
+    : d.verifiedSafe
     ? "border-good"
     : d.risk === "high"
       ? "border-bad"
@@ -34,7 +36,16 @@ function ObexNode({ data }: NodeProps) {
         <Icon type={d.resourceType} safe={d.verifiedSafe} />
         <span className="mono truncate text-[12px] text-t2">{d.resourceType.replace("aws_", "")}</span>
       </div>
-      <div className="mono mt-1 truncate text-[14px] font-semibold text-ink" title={d.address}>{d.label}</div>
+      <div className={`mono mt-1 truncate text-[14px] font-semibold ${d.removed ? "text-t3 line-through" : "text-ink"}`} title={d.address}>{d.label}</div>
+      {d.chips.length > 0 && (
+        <div className="mt-1.5 flex items-center gap-1.5 overflow-hidden">
+          {d.chips.map((c) => (
+            <span key={c.text} className={`mono truncate rounded-[4px] px-1.5 py-px text-[11px] font-medium ${c.tone === "warn" ? "bg-warn/10 text-warn" : c.tone === "good" ? "bg-good/10 text-good" : "text-t3"}`}>
+              {c.text}
+            </span>
+          ))}
+        </div>
+      )}
       <Handle type="source" position={Position.Right} className="!h-1.5 !w-1.5 !border-0 !bg-t3" />
     </div>
   );
@@ -87,15 +98,15 @@ function readPalette(): Palette {
 }
 
 export function ObexGraph({
-  graph, baseGraph, findings, verified, selected, onSelect, theme,
+  graph, baseGraph, baseFindings, findings, verified, selected, onSelect, theme,
 }: {
-  graph: GraphData; baseGraph?: GraphData; findings: Finding[]; verified: boolean; selected: string | null; onSelect: (id: string | null) => void; theme: string;
+  graph: GraphData; baseGraph?: GraphData; baseFindings?: Finding[]; findings: Finding[]; verified: boolean; selected: string | null; onSelect: (id: string | null) => void; theme: string;
 }) {
   const { nodes, edges } = useMemo(
-    () => buildFlowElements(graph, findings, { verifiedMode: verified, selectedNodeId: selected, palette: readPalette(), baseGraph }),
+    () => buildFlowElements(graph, findings, { verifiedMode: verified, selectedNodeId: selected, palette: readPalette(), baseGraph, baseFindings }),
     // theme is a dependency so colours re-read after a theme switch
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [graph, baseGraph, findings, verified, selected, theme],
+    [graph, baseGraph, baseFindings, findings, verified, selected, theme],
   );
   const rf = useRef<((o: { padding: number; maxZoom: number; minZoom?: number; duration: number }) => void) | null>(null);
   // Re-frame (animated) when the set of nodes changes, e.g. when the verified fix adds one.
