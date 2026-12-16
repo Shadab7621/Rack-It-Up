@@ -194,9 +194,14 @@ def _expand_instances(refs: list[str], instances_by_base: dict[str, list[str]]) 
     a reference to one instance is kept as that instance.
     """
     out: list[str] = []
+    # Terraform lists both `aws_instance.app["a"]` and the bare `aws_instance.app` for one use;
+    # when a specific instance is named, the bare form must not widen it to every instance.
+    named = {strip_index(ref_to_address(r)) for r in refs if ref_to_address(r) != strip_index(ref_to_address(r))}
     for ref in refs:
         full = ref_to_address(ref)
         base = strip_index(full)
+        if full == base and base in named:
+            continue
         if full != base and full in instances_by_base.get(base, []):
             out.append(full)
         elif base in instances_by_base:
