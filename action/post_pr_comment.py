@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.request
@@ -37,13 +38,34 @@ def _github_request(
         return json.loads(raw) if raw else None
 
 
+_DECL = re.compile(r'^\s*resource\s+"([^"]+)"\s+"([^"]+)"', re.M)
+
+
 def collect_tf_text(root: Path) -> str:
-    """Concatenate the root module's .tf files (provider config excluded) so the API can verify a fix."""
-    parts = []
-    for path in sorted(root.glob("*.tf")):
+    """Concatenate .tf sources (root first, then nested dirs) so the API can verify a fix.
+
+    Provider files and .terraform are skipped. A nested file that declares a resource
+    already declared by an earlier file is skipped (the root module wins), so a module
+    copy never double-counts a resource.
+    """
+    files = sorted(
+        (p for p in root.rglob("*.tf") if not any(part in _SKIP_DIRS for part in p.relative_to(root).parts[:-1])),
+        key=lambda p: (len(p.relative_to(root).parts), p.as_posix()),
+    )
+    parts: list[str] = []
+    seen: set[tuple[str, str]] = set()
+    for path in files:
         if path.name.startswith("provider"):
             continue
-        parts.append(path.read_text(encoding="utf-8"))
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        decls = set(_DECL.findall(text))
+        if decls & seen:
+            continue
+        seen |= decls
+        parts.append(text)
     return "\n".join(parts)
 
 
