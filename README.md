@@ -26,6 +26,19 @@ Obex moves the check to the pull request, where fixing it is cheap, and it works
 
 The AI never decides. It explains and drafts; the engine blocks and re-checks.
 
+## What's new (December 2026)
+
+Recently added, after benchmarking Obex against Checkov, tfsec and Infracost and testing it with an evasive Terraform file:
+
+- **Four more blind spots closed.** Rules for roles anyone can assume (`iam-public-trust`) and service-wide wildcards such as `iam:*` (`iam-service-wildcard`). Aurora clusters and DynamoDB tables are now covered, along with `aws_vpc_security_group_ingress_rule` and legacy `aws_security_group_rule` ports opened to the internet.
+- **Secrets that hide.** Passwords kept in `locals` and credentials inside connection URLs (`hardcoded-credential-url`) are now caught, including in nested attributes.
+- **Risky plans.** A plan that destroys or recreates a database, bucket, volume or table is flagged (`stateful-replacement`, `stateful-deletion`) for a human to review.
+- **Cost accuracy.** `count` is honoured, EKS node groups are priced at min, desired and max size (`oversized-node-group`), more EC2 and RDS sizes are priced, and a size missing from the table is reported as `unpriced-resource`.
+- **Spend guard.** Paid-AI endpoints with no cache or rate limit (`unthrottled-ai-endpoint`) are found in the Python files the Action sends.
+- **Modules and policy.** The Action reads child modules, and team policy (allowed regions, required tags, encryption) goes through the same verdict and verifier.
+- **Benchmarks.** Checkov raises 58 findings and tfsec 39 on the three demos, Obex 15. Costs are within ±20% of Infracost. Obex raises 0 findings on 7 hardened configs. See [`docs/BENCHMARK.md`](docs/BENCHMARK.md).
+- **Now 29 built-in rules and 104 tests.**
+
 ## How it works
 
 ![Obex architecture](docs/architecture.svg)
