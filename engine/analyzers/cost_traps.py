@@ -33,6 +33,18 @@ def _unpriced(address: str, size: str) -> Finding:
     )
 
 
+def _count(attrs: dict) -> int:
+    """`count = N` on a resource read from raw HCL (a plan already lists each instance separately)."""
+    n = attrs.get("count")
+    return n if isinstance(n, int) and n > 0 else 1
+
+
+def _first_block(value):
+    if isinstance(value, list):
+        value = value[0] if value else {}
+    return value if isinstance(value, dict) else {}
+
+
 def _is_oversized(instance_type: str) -> bool:
     return any(suffix in instance_type for suffix in OVERSIZED_PREFIXES)
 
@@ -90,7 +102,7 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
             hourly = EC2_HOURLY_USD.get(itype, 0.0416)
             if "instance_type" in attrs and itype not in EC2_HOURLY_USD:
                 findings.append(_unpriced(res.address, itype))
-            monthly = hourly * HOURS_PER_MONTH
+            monthly = hourly * HOURS_PER_MONTH * _count(attrs)
             low_usd += monthly
             exp_usd += monthly
             high_usd += monthly
@@ -106,12 +118,42 @@ def analyze_cost_traps(resources: list[ParsedResource]) -> tuple[list[Finding], 
                     )
                 )
 
-        elif res.type == "aws_db_instance":
+        elif res.type == "aws_eks_node_group":
+            types = attrs.get("instance_types") or ["t3.medium"]
+            itype = str(types[0] if isinstance(types, list) and types else types)
+            scaling = _first_block(attrs.get("scaling_config"))
+            desired = int(scaling.get("desired_size") or 1)
+            lo = int(scaling.get("min_size") or desired)
+            hi = int(scaling.get("max_size") or desired)
+            hourly = EC2_HOURLY_USD.get(itype, 0.0416)
+            if itype not in EC2_HOURLY_USD:
+                findings.append(_unpriced(res.address, itype))
+            per_node = hourly * HOURS_PER_MONTH
+            low_usd += per_node * lo
+            exp_usd += per_node * desired
+            high_usd += per_node * hi
+            assumptions.append(f"Node group ({res.address}): {lo}/{desired}/{hi} nodes (min/desired/max) of {itype}")
+            if _is_oversized(itype) and desired >= 3:
+                findings.append(
+                    Finding(
+                        id="",
+                        rule="oversized-node-group",
+                        severity="medium",
+                        resources=[res.address],
+                        path=[res.address],
+                        why=(
+                            f"EKS node group {res.address} runs {desired} x {itype} "
+                            f"(~INR {usd_to_inr(per_node * desired):.0f}/mo, up to INR {usd_to_inr(per_node * hi):.0f} at max size)."
+                        ),
+                    )
+                )
+
+        elif res.type in ("aws_db_instance", "aws_rds_cluster_instance"):
             iclass = str(attrs.get("instance_class", "db.t3.micro"))
             hourly = RDS_HOURLY_USD.get(iclass, 0.034)
             if "instance_class" in attrs and iclass not in RDS_HOURLY_USD:
                 findings.append(_unpriced(res.address, iclass))
-            monthly = hourly * HOURS_PER_MONTH
+            monthly = hourly * HOURS_PER_MONTH * _count(attrs)
             if attrs.get("multi_az"):
                 monthly *= 2
             low_usd += monthly

@@ -151,3 +151,21 @@ resource "aws_lambda_function" "f" {
 }
 '''
     assert _rules(tf) == []
+
+
+def test_node_group_and_aurora_cost():
+    r = analyze_hcl(FIX.read_text())
+    rules = {f.rule for f in r.findings}
+    assert {"oversized-node-group", "oversized-rds"} <= rules
+    # 10 x m5.4xlarge (~INR 4.8L) + 2 x db.r5.4xlarge (~INR 2.9L) at expected size
+    assert 700_000 < r.cost.monthly_expected < 850_000
+    assert r.cost.monthly_high > r.cost.monthly_expected > r.cost.monthly_low
+
+
+def test_whole_fixture_blocks_with_all_six_areas():
+    r = analyze_hcl(FIX.read_text())
+    assert r.verdict.decision == "block" and r.verdict.risk_score >= 90
+    rules = {f.rule for f in r.findings}
+    assert {"open-sensitive-port", "iam-public-trust", "iam-service-wildcard", "unencrypted-rds",
+            "public-db", "hardcoded-secret-attr", "hardcoded-credential-url", "dynamodb-no-pitr",
+            "oversized-node-group"} <= rules
