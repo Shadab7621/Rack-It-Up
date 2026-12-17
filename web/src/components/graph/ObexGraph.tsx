@@ -125,10 +125,27 @@ export function ObexGraph({
   }, [nodes, edges]);
   const pad = hasArc ? 0.2 : 0.08;
   const rf = useRef<((o: { padding: number; maxZoom: number; minZoom?: number; duration: number }) => void) | null>(null);
+  const padRef = useRef(pad);
+  padRef.current = pad;
+  const wrap = useRef<HTMLDivElement>(null);
+  const timers = useRef<number[]>([]);
+  // The first fit can run while the page is still sliding in or its font is loading, which frames the graph too small.
+  // Fit again as soon as the box settles, and whenever its size changes.
+  const refit = (duration: number) => rf.current?.({ padding: padRef.current, maxZoom: 1.3, minZoom: isNarrow() ? MOBILE_ZOOM : undefined, duration });
+  useEffect(() => {
+    const el = wrap.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let t = 0;
+    const ro = new ResizeObserver(() => { window.clearTimeout(t); t = window.setTimeout(() => refit(0), 120); });
+    ro.observe(el);
+    return () => { ro.disconnect(); window.clearTimeout(t); timers.current.forEach((x) => window.clearTimeout(x)); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Re-frame (animated) when the set of nodes changes, e.g. when the verified fix adds one.
   const shape = nodes.map((n) => n.id).join("|");
   useEffect(() => { rf.current?.({ padding: pad, maxZoom: 1.3, minZoom: isNarrow() ? MOBILE_ZOOM : undefined, duration: 450 }); }, [shape, pad]);
   return (
+    <div ref={wrap} className="h-full w-full">
     <ReactFlow
       nodes={nodes}
       edges={edges}
@@ -136,7 +153,7 @@ export function ObexGraph({
       edgeTypes={edgeTypes}
       fitView
       fitViewOptions={{ padding: pad, maxZoom: 1.3 }}
-      onInit={(inst) => { rf.current = (o) => { void inst.fitView(o); }; setTimeout(() => inst.fitView({ padding: pad, maxZoom: 1.3, minZoom: isNarrow() ? MOBILE_ZOOM : undefined }), 60); }}
+      onInit={(inst) => { rf.current = (o) => { void inst.fitView(o); }; timers.current = [60, 350, 900].map((ms) => window.setTimeout(() => refit(0), ms)); }}
       minZoom={0.2}
       zoomOnScroll={false}
       preventScrolling={false}
@@ -149,5 +166,6 @@ export function ObexGraph({
       <Background gap={22} size={1.2} color="var(--line)" />
       <Controls showInteractive={false} position="bottom-right" />
     </ReactFlow>
+    </div>
   );
 }

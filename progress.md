@@ -126,3 +126,5 @@
 - Graph label + Gemini robustness (branch fix/graph-label-overlap): the tidy grid is used only when nothing is connected, so edge labels such as 0.0.0.0/0:22 are no longer covered by a node; tagged rows get extra gap. Gemini step retries once (30 s timeout) and logs the failure type; cache entries added for the demos with the example policy (demo 1 needs two rounds), so Add example policy verifies offline on all three demos.
 
 - Arc edges (branch fix/graph-arc-edges): edges that skip a column now arc over the boxes in between, with their label at the top of the arc, so a route like public-db:5432 visibly runs Internet -> database instead of looking like it starts at a middle box. Graph drawing only.
+
+- Graph re-fit (branch fix/graph-refit): the graph fits again at 60, 350 and 900 ms after it loads and whenever its box changes size, so the first view is never framed too small. Graph drawing only.
