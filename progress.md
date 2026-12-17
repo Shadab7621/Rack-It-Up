@@ -124,3 +124,5 @@
 - Cost-only graph (branch fix/cost-graph-tags): runs with no attack path now show cost/hygiene tags on each resource in a tidy grid, a note instead of 'No single edge cuts the path', and in the verified view cleared / removed / added resources are marked. Front-end only, rules and verdicts unchanged.
 
 - Graph label + Gemini robustness (branch fix/graph-label-overlap): the tidy grid is used only when nothing is connected, so edge labels such as 0.0.0.0/0:22 are no longer covered by a node; tagged rows get extra gap. Gemini step retries once (30 s timeout) and logs the failure type; cache entries added for the demos with the example policy (demo 1 needs two rounds), so Add example policy verifies offline on all three demos.
+
+- Arc edges (branch fix/graph-arc-edges): edges that skip a column now arc over the boxes in between, with their label at the top of the arc, so a route like public-db:5432 visibly runs Internet -> database instead of looking like it starts at a middle box. Graph drawing only.
