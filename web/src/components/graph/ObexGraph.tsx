@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Background, Controls, EdgeLabelRenderer, getBezierPath, Handle, Position, ReactFlow, type EdgeProps, type NodeProps } from "@xyflow/react";
+import { Background, Controls, EdgeLabelRenderer, getBezierPath, Handle, Position, ReactFlow, useNodes, type EdgeProps, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Database, Globe, HardDrive, KeyRound, Network, Server, ShieldCheck, Waypoints } from "lucide-react";
 import type { Finding, GraphData } from "@/types";
@@ -51,28 +51,39 @@ function ObexNode({ data }: NodeProps) {
   );
 }
 
-/** Bezier edge whose label sits in the gap before the target, so it never lands on a node it passes behind. */
-function ObexEdge({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, style, data }: EdgeProps) {
+/** An edge that skips a column would run behind the boxes in between, so it arcs over them instead. */
+const SKIP = COL_SPACING * 0.9; // gap between handles: one column apart is ~120, skipping one is ~440
+const NODE_W = 200;
+
+/** Bezier edge. Short edges label near the source; long edges arc over the boxes and label the top of the arc. */
+function ObexEdge({ source, target, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, style, data }: EdgeProps) {
   const d = data as InfraEdgeData;
-  const [path, midX, midY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  const nodes = useNodes();
+  const long = targetX - sourceX >= SKIP;
+  let path: string, midX: number, midY: number;
+  if (long) {
+    // Top of the arc: above every box the edge passes over, plus a gap.
+    const between = nodes.filter((n) => n.id !== source && n.id !== target && n.position.x + NODE_W > sourceX && n.position.x < targetX);
+    const top = Math.min(sourceY - 48, targetY - 48, ...between.map((n) => n.position.y));
+    const peak = top - 34;
+    const c = (sourceY + targetY) / 2 + (peak - (sourceY + targetY) / 2) / 0.75; // control height that puts the curve's top at `peak`
+    const bend = Math.min(150, (targetX - sourceX) * 0.28);
+    path = `M ${sourceX},${sourceY} C ${sourceX + bend},${c} ${targetX - bend},${c} ${targetX},${targetY}`;
+    midX = (sourceX + targetX) / 2;
+    midY = peak;
+  } else {
+    [path, midX, midY] = getBezierPath({ sourceX, sourceY, sourcePosition, targetX, targetY, targetPosition });
+  }
   const ref = useRef<SVGPathElement>(null);
   const [pos, setPos] = useState({ x: midX, y: midY });
   useLayoutEffect(() => {
     const el = ref.current;
-    // An edge that skips a column passes behind the node in between: put its label just before the target.
     if (!el) return;
-    if (targetX - sourceX < COL_SPACING * 1.4) {
-      // Short edge: a little nearer the source than the middle, so the label clears the arrowhead.
-      const p = el.getPointAtLength(el.getTotalLength() * 0.44);
-      setPos({ x: p.x, y: p.y });
-      return;
-    }
-    const wantX = targetX - (COL_SPACING - 200) / 2 - 6;
-    let lo = 0, hi = el.getTotalLength();
-    for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (el.getPointAtLength(m).x < wantX) lo = m; else hi = m; }
-    const p = el.getPointAtLength(hi);
+    if (long) { setPos({ x: midX, y: midY }); return; }
+    // Short edge: a little nearer the source than the middle, so the label clears the arrowhead.
+    const p = el.getPointAtLength(el.getTotalLength() * 0.44);
     setPos({ x: p.x, y: p.y });
-  }, [path, midX, midY, sourceX, targetX]);
+  }, [path, midX, midY, long]);
   return (
     <>
       <path ref={ref} d={path} fill="none" className="react-flow__edge-path" style={style} markerEnd={markerEnd} />
@@ -108,10 +119,15 @@ export function ObexGraph({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [graph, baseGraph, baseFindings, findings, verified, selected, theme],
   );
+  const hasArc = useMemo(() => {
+    const x = new Map(nodes.map((n) => [n.id, n.position.x]));
+    return edges.some((e) => (x.get(e.target) ?? 0) - (x.get(e.source) ?? 0) >= COL_SPACING * 1.5);
+  }, [nodes, edges]);
+  const pad = hasArc ? 0.2 : 0.08;
   const rf = useRef<((o: { padding: number; maxZoom: number; minZoom?: number; duration: number }) => void) | null>(null);
   // Re-frame (animated) when the set of nodes changes, e.g. when the verified fix adds one.
   const shape = nodes.map((n) => n.id).join("|");
-  useEffect(() => { rf.current?.({ padding: 0.08, maxZoom: 1.3, minZoom: isNarrow() ? MOBILE_ZOOM : undefined, duration: 450 }); }, [shape]);
+  useEffect(() => { rf.current?.({ padding: pad, maxZoom: 1.3, minZoom: isNarrow() ? MOBILE_ZOOM : undefined, duration: 450 }); }, [shape, pad]);
   return (
     <ReactFlow
       nodes={nodes}
@@ -119,8 +135,8 @@ export function ObexGraph({
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       fitView
-      fitViewOptions={{ padding: 0.08, maxZoom: 1.3 }}
-      onInit={(inst) => { rf.current = (o) => { void inst.fitView(o); }; setTimeout(() => inst.fitView({ padding: 0.08, maxZoom: 1.3, minZoom: isNarrow() ? MOBILE_ZOOM : undefined }), 60); }}
+      fitViewOptions={{ padding: pad, maxZoom: 1.3 }}
+      onInit={(inst) => { rf.current = (o) => { void inst.fitView(o); }; setTimeout(() => inst.fitView({ padding: pad, maxZoom: 1.3, minZoom: isNarrow() ? MOBILE_ZOOM : undefined }), 60); }}
       minZoom={0.2}
       zoomOnScroll={false}
       preventScrolling={false}
